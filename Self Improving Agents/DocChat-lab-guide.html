@@ -1,0 +1,2407 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DocChat Lab Guide</title><style>body{font:17px/1.6 system-ui,sans-serif;margin:2rem auto;padding:0 1rem;max-width:920px;color:#20252a}h1,h2,h3{line-height:1.2}section{margin:3rem 0;border-top:1px solid #d8dee4;padding-top:1rem}img,video,iframe{max-width:100%}pre{padding:1rem;background:#f6f8fa;overflow:auto}code{font-family:ui-monospace,monospace}table{border-collapse:collapse}td,th{border:1px solid #d8dee4;padding:.4rem .7rem}blockquote{margin-left:0;border-left:3px solid #d8dee4;padding-left:1rem}@media print{section{break-before:page}section:first-of-type{break-before:auto}pre{white-space:pre-wrap}}</style><nav aria-label="Contents"><h1>DocChat Lab Guide</h1><ol><li><a href="#section-1">DocChat: Build a Multi-Agent RAG System</a></li><li><a href="#section-2">Tips for the best experience - Read-only</a></li><li><a href="#section-3">Quick version: Run the final app</a></li><li><a href="#section-4">Setting up your development environment</a></li><li><a href="#section-5">Understand why multi-agent RAG is used</a></li><li><a href="#section-6">Project overview</a></li><li><a href="#section-7">Build vector database</a></li><li><a href="#section-8">LangGraph multi-agent system structure</a></li><li><a href="#section-9">Hybrid retriever: combining BM25 and vector search for optimal document retrieval</a></li><li><a href="#section-10">Defining the main logic of the application</a></li><li><a href="#section-11">Launching the application</a></li><li><a href="#section-12">Conclusion and next steps</a></li></ol></nav><section id="section-1"><h1>DocChat: Build a Multi-Agent RAG System</h1><div>
+
+<p><strong>Estimated time needed:</strong> 60 minutes</p>
+<h2 id="section-1-heading-0">Welcome to DocChat!</h2>
+<p>Have you ever struggled to extract precise information from long, complex documents? Whether it's a research paper, legal contract, technical report, or environmental study, finding the exact details you need can feel overwhelming.</p>
+<p>That's where <code>DocChat</code> comes in—a multi-agent RAG tool designed to help you ask questions about your documents and receive fact-checked, hallucination-free answers.</p>
+<p>Sure, you could use ChatGPT or DeepSeek to accomplish this task, but when dealing with long documents containing multiple tables, images, and dense text, these models struggle with retrieval and are prone to hallucinations.</p>
+<p>They often misinterpret tables, overlook key data hidden in footnotes, or even fabricate citations, as demonstrated below. The problem? These models lack document-aware reasoning and don't verify their responses against structured sources.</p>
+<p>That's why DocChat takes a different approach. Instead of relying on a single LLM, it combines multiple AI agents, each with a specific role:</p>
+<ul>
+<li><p>A Hybrid Retriever that intelligently combines <strong>BM25 keyword search</strong> and <strong>vector embeddings</strong> to retrieve the most relevant passages</p>
+</li>
+<li><p>A <strong>Research Agent</strong> that analyzes the retrieved content and generates an initial response</p>
+</li>
+<li><p>A <strong>Verification Agent</strong> that cross-checks the response against the original document to detect hallucinations and flag unsupported claims</p>
+</li>
+<li><p>A <strong>Self-Correction Mechanism</strong> that re-runs the research step if any contradictions or unsupported statements are found</p>
+</li>
+</ul>
+<p>This multi-step, verification-driven approach ensures that DocChat provides precise, document-grounded answers, even for complex and long-form documents that general-purpose chatbots struggle with. Whether you need to extract specific data points, summarize sections, compare multiple reports, or analyze tables, DocChat is built to help you navigate your documents with confidence.</p>
+<h3 id="section-1-heading-1">What you'll learn</h3>
+<p>In this 60-minute hands-on journey, you'll learn how to:</p>
+<ul>
+<li><p>Build and deploy a <strong>multi-agent RAG</strong> (retrieval-augmented generation) system that intelligently retrieves, analyzes, and verifies information from complex documents</p>
+</li>
+<li><p>Integrate <strong>hybrid retrieval techniques</strong> using BM25 and vector search to improve document understanding and relevance</p>
+</li>
+<li><p>Implement a <strong>verification pipeline</strong> that detects hallucinations and ensures factual accuracy in AI-generated responses</p>
+</li>
+<li><p>Create an intuitive user interface with <strong>Gradio</strong>, making your document analysis tool accessible to anyone</p>
+</li>
+</ul>
+<p>By the end, you won't just have a working project—you'll have a powerful multi-agent RAG system that outperforms traditional chatbots on long, structured documents.</p>
+<p>If you're eager to see how generative AI, multi-agent systems, and RAG pipelines can be combined to tackle real-world information retrieval challenges, this project is for you! Let's explore how it works—and why single-model chatbots fail where DocChat excels.</p>
+<h2 id="section-1-heading-2">A quick look at DocChat</h2>
+<h3 id="section-1-heading-3">What does the DocChat app do?</h3>
+<p>With DocChat, you can:</p>
+<ul>
+<li><p>Upload and analyze long documents (PDFs, Word files, text reports) with ease</p>
+</li>
+<li><p>Ask questions about the content and get precise, source-backed answers</p>
+</li>
+<li><p>Extract specific details from structured documents, even those with tables, figures, and dense text</p>
+</li>
+<li><p>Avoid AI hallucinations—every response goes through a verification step to ensure factual correctness</p>
+</li>
+<li><p>Receive an alert when your question is irrelevant to the uploaded documents—so you know when the AI cannot confidently answer based on the provided sources</p>
+</li>
+<li><p>Retrieve accurate answers even when multiple documents are uploaded—DocChat intelligently finds the right document to reference</p>
+</li>
+</ul>
+<p>In the demo video above, DocChat was tested with two documents. The first is the <a href="https://sustainability.google/reports/google-2024-environmental-report/" target="_blank" rel="noopener noreferrer">Google 2024 Environmental Report</a>, a large document spanning 86 pages with numerous images and tables. The second is the <a href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener noreferrer">DeepSeek-R1 Technical Report</a>, which, while not as extensive as the first, still contains a significant number of diagrams and tables.</p>
+<p>As demonstrated, DocChat accurately retrieves relevant answers from both documents. Below, you can see the extracted portions containing the correct information. You can also check these documents out yourselves to verify the information.</p>
+<img src="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/ZYvKaX_6EowFPQiuzcjCYw/google-pue.png" alt="Singapore 2nd Facility PUE" width="90%" height="90%">
+
+<p>Singapore 2nd Facility PUE</p>
+<img src="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/VXTGAdyAPTImpWVZuIM5Xw/google-cfe.png" alt="Asia Pacific CFE" width="90%" height="90%">
+
+<p>Asia Pacific CFE</p>
+<img src="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/uugwgDvN6DS9Z7vxr3k-JA/deepseek-eval.png" alt="DeepSeek-R1 Eval" width="90%" height="90%">
+
+<p>Meanwhile, DeepSeek and ChatGPT fail to retrieve the correct information from these documents.</p>
+<ul>
+<li><p>DeepSeek cannot read entire documents, and therefore cannot retrieve the answer</p>
+</li>
+<li><p>Meanwhile, ChatGPT simply hallucinated the numbers.</p>
+</li>
+</ul>
+<img src="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/o_SiKLNRy69KNZ-0cbUh8g/chatgpt-test.png" alt="GPT Test" width="90%" height="90%">
+
+<p>This demonstrates that DocChat excels at reading uploaded documents and providing accurate answers about their content, outperforming both ChatGPT-4o and DeepSeek R1 in document comprehension.</p>
+<p>The next section will walk you through:</p>
+<ul>
+<li><p>How Hybrid Retrieval ensures that the right information is selected, even across multiple documents</p>
+</li>
+<li><p>How the Multi-Agent System via LangGraph prevents hallucinations through fact verification</p>
+</li>
+<li><p>How the Self-Correction Mechanism iteratively improves answers when contradictions are found</p>
+</li>
+</ul>
+<p>Let's break down how DocChat works under the hood.</p>
+</div></section>
+<section id="section-2"><h1>Tips for the best experience - Read-only</h1><div>
+
+<h4 id="section-2-heading-4">Keep the following tips handy and refer to them at any point of confusion throughout the tutorial. Do not worry if they seem irrelevant now. We will go through everything step by step later.</h4>
+<h4 id="section-2-heading-5">Note: this page is read-only, aiming to teach you how to navigate CloudIDE environment. Do NOT run any code on this page.</h4>
+<ul>
+<li><p>You can choose to follow the <code>quick version</code> of building and running the application on the next page if you are in a hurry or you are too excited to test the final result</p>
+</li>
+<li><p>Whenever you make changes to a file, be sure to save your work</p>
+</li>
+<li><p>At any point throughout the project, if you are lost, click the <strong>Table of Contents</strong> icon on the top-left of the page and navigate to your desired content</p>
+</li>
+</ul>
+<img src="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/FVLmIH86QmMG1Oju7QzX7Q/toc.png" alt="toc" width="70%" height="70%">
+
+<ul>
+<li><p>At the end of each section, you will be given the fully updated script for that part. And at the end of the project, you will be prompted to pull the complete codebase of the project as well</p>
+</li>
+<li><p>Cloud IDE automatically saves any changes you make to your files immediately. You can also save from the toolbar</p>
+</li>
+<li><p>For running the application, always ensure that <code>app.py</code> is running in the background before opening the Web Application</p>
+</li>
+<li><p>You can run a code block by clicking the <code>&gt;_</code> on the bottom-right</p>
+</li>
+</ul>
+<div><div><div><div>bash</div></div><div></div></div><div><pre><code><span>cd</span> /home/project/docchat &amp;&amp; <span>source</span> venv/bin/activate
+python app.py
+</code></pre></div></div>
+<ul>
+<li><p>This lab runs in a Python 3.11 virtual environment named <code>venv</code>, inside the <code>docchat</code> folder. Every code block that installs packages or runs a script starts with <code>cd /home/project/docchat &amp;&amp; source venv/bin/activate</code>, so it works in any terminal, including a new one. Outside the virtual environment there is no <code>python</code> command, so <code>python app.py</code> fails with <code>command not found</code>.</p>
+</li>
+<li><p>Always ensure that your current directory is <code>/home/project/docchat</code>. The <code>docchat</code> folder does not exist until you clone the project repository in a later step. If you are not in the <code>docchat</code> folder, certain code files may fail to run. Use the <code>cd</code> command to navigate to the correct location</p>
+</li>
+<li><p>Make sure you are accessing the application through port <code>5000</code>. Clicking the purple Web Application button will run the app through port 5000 automatically</p>
+</li>
+</ul>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<p></p>
+<ul>
+<li>If the app tab shows <code>Error occurred while trying to proxy: http://...:8888/</code>, nothing is answering on port 5000. The <code>8888</code> in the message belongs to the lab environment, not to your app. Check the terminal: <code>app.py</code> must still be running and must have printed <code>Running on local URL:  http://127.0.0.1:5000</code>. Then <code>refresh</code> the app by clicking the small refresh icon. In case of other errors related to the server, simply refresh the page as well.</li>
+</ul>
+<img src="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/u58sQuFXjrTAAQmQiHgelA/docchat-refresh.png" alt="refresh" width="90%" height="90%">
+
+<ul>
+<li><p>To stop execution of <code>app.py</code>, in addition to closing the application tab, press <code>Ctrl+C</code> in the terminal</p>
+</li>
+<li><p>If you encounter an error running the application or after you enter your desired keyword, try refreshing the app using the button on the top of the application's page. You can try inputting a different query as well</p>
+</li>
+<li><p>Typically, using the models provided by Watsonx.ai would require Watsonx credentials, including an API key and a project ID. However, in this lab, these credentials are not needed</p>
+</li>
+<li><p>One of the agents uses the Granite 3.1 model, which at the time of writing this lab is unstable and may experience delays in generating responses. If the app takes more than 2-3 minutes to produce an output, press <code>Ctrl + C</code> in the terminal to terminate the process and restart the app.</p>
+</li>
+</ul>
+</div></section>
+<section id="section-3"><h1>Quick version: Run the final app</h1><div>
+
+<p>In <strong>less than 10 minutes</strong>, you can have a functioning app only by following this page's instructions!</p>
+<h3 id="section-3-heading-6">Disclaimer: Ignore this page and skip to the next page for the step-by-step tutorial. Follow this page ONLY if you want to get the final application up and running without getting into the learning material.</h3>
+<p>First, set up the DocChat application in your development environment. By the end of this step, you'll have the final application running and ready to explore.</p>
+<h2 id="section-3-heading-7">Step 1: Clone the project's GitHub repository</h2>
+<p>To begin, clone the DocChat application repository from GitHub. This repository contains all the source code you'll be working with throughout this project.</p>
+<p>Run the following command in the terminal to clone the repository by clicking the run button <code>&gt;_</code>:</p>
+<div><div><div><div>bash</div></div><div></div></div><div><pre><code><span>cd</span> /home/project
+git <span>clone</span> --no-checkout https://github.com/ibm-developer-skills-network/nlhhh-docchat.git docchat
+<span>cd</span> docchat
+git checkout 2-final
+</code></pre></div></div>
+<p>Next, set up a virtual environment to install the dependencies.</p>
+<h2 id="section-3-heading-8">Step 2: Set up a Python virtual environment</h2>
+<p>Initialize a new Python virtual environment to keep required library versions tidy. You can run the snippet directly by clicking the run button <code>&gt;_</code>.</p>
+<div><div><div><div>bash</div></div><div></div></div><div><pre><code><span>cd</span> /home/project/docchat
+python3.11 -m venv venv
+<span>source</span> venv/bin/activate
+</code></pre></div></div>
+<h2 id="section-3-heading-9">Step 3: Install the required libraries</h2>
+<p>With your virtual environment activated, install all the required libraries via <code>&gt;_</code>. Approximately it will take <strong>3-5 minutes</strong> to install all the required libraries. Feel free to go grab a coffee while you wait!</p>
+<p>The following command installs the key libraries that power <strong>DocChat</strong>:</p>
+<ul>
+<li><p><code>docling</code> – Handles document processing, chunking, and structured data extraction</p>
+</li>
+<li><p><code>langgraph</code> – Enables the multi-agent workflow, allowing different AI agents to collaborate efficiently</p>
+</li>
+<li><p><code>chromadb</code> – Provides fast, efficient vector search, ensuring accurate document retrieval</p>
+</li>
+<li><p><code>langchain</code> <strong>(RAG)</strong> – Facilitates retrieval-augmented generation, integrating retrieval strategies with LLM-based reasoning</p>
+</li>
+<li><p><code>gradio</code> - Builds the user-friendly web interface</p>
+</li>
+<li><p><code>ibm_watsonx_ai</code> - Interacts with WatsonX models</p>
+</li>
+</ul>
+<div><div><div><div>bash</div></div><div></div></div><div><pre><code><span>cd</span> /home/project/docchat &amp;&amp; <span>source</span> venv/bin/activate
+python -m pip install -r requirements.txt
+</code></pre></div></div>
+<h2 id="section-3-heading-10">Step 4: Run the Gradio app in the terminal</h2>
+<div><div><div><div>bash</div></div><div></div></div><div><pre><code><span>cd</span> /home/project/docchat &amp;&amp; <span>source</span> venv/bin/activate
+python app.py
+</code></pre></div></div>
+<p><strong>Note:</strong> After it runs successfully, you will see a message similar to the following example in the terminal:</p>
+<p><img src="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/_-rr6V1D7g7GzUG9mtsYhQ/build-success.png" alt="Alt text"></p>
+<h2 id="section-3-heading-11">Step 5: Congrats! You can now launch the web application</h2>
+<p>Since the web application is hosted locally on port 5000, click the following button to view the application you've developed.</p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<p></p>
+<blockquote>
+<p><strong>Note</strong>: If this "Web Application" button does not work, open the <strong>Skills Network Toolbox</strong> (the icon at the bottom of the left bar), select <strong>Other</strong>, then <strong>Launch Application</strong>. Enter port <code>5000</code> and click <strong>Your Application</strong>, as in the pictures below. Do not enter port <code>8888</code>: that port belongs to the lab environment, and opening it shows <code>Forbidden</code>. If the app tab shows <code>Error occurred while trying to proxy</code>, <code>app.py</code> is not running on port 5000: check the terminal, then refresh the tab.</p>
+</blockquote>
+<p><img src="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/VWQoyCBypQovF8uDAEhO4A/launching-2a.png" alt="Alt text" width="50%" height="50%"> <img src="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/M_qlm1leiQcP5awz62NZ6w/launching-2.png" alt="Alt text" width="70%" height="50%"></p>
+<p>Once you launch your application, a window opens, and you should be able to see the application view similar to the following example:</p>
+<p><img src="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/zSuj0yrlvjcVkkbW4frkNA/docchat-landing-page.png" alt="Alt text"></p>
+<p>Upload a document and test out the application! After you press the <code>Submit</code> button, it takes around 1-2 minutes for the app (our multi-agent system) to analyze the uploaded document and provide output. <strong>If the application fails, refresh it and try again.</strong></p>
+<p>To stop execution of <code>app.py</code>, in addition to closing the application tab, press <code>Ctrl+C</code> in the terminal.</p>
+<h2 id="section-3-heading-12">Step 6: You have completed the project!</h2>
+<p>Congratulations on successfully building your DocChat application! You now have two options: continue with the rest of this tutorial to dive deeper into the codebase and enhance your understanding, or stop here if you're satisfied with your progress. The choice is yours!</p>
+</div></section>
+<section id="section-4"><h1>Setting up your development environment</h1><div>
+
+<p>Before you dive into development, set up your project environment in the Cloud IDE. This environment is based on Ubuntu 22.04 and provides all the tools you need to build your AI-driven Flask application.</p>
+<hr>
+<h3 id="section-4-heading-13">Note: If you completed the previous Quick version, run the following command in your terminal before proceeding with the rest of the instructions. If not, you can safely disregard this note.</h3>
+<div><div><div><div>bash</div></div><div></div></div><div><pre><code><span>cd</span> /home/project
+<span>rm</span> -rf docchat
+deactivate 2&gt;/dev/null
+</code></pre></div></div>
+<p><code>deactivate</code> leaves the virtual environment if this terminal is still in it. In a new terminal it has nothing to do and prints nothing.</p>
+<hr>
+<hr>
+<h2 id="section-4-heading-14">Step 1: Create your project directory</h2>
+<ol>
+<li>Open the terminal in Cloud IDE and run the following:</li>
+</ol>
+<div><div><div><div>bash</div></div><div></div></div><div><pre><code><span>cd</span> /home/project
+git <span>clone</span> --no-checkout https://github.com/ibm-developer-skills-network/nlhhh-docchat.git docchat
+<span>cd</span> docchat
+git checkout 1-start
+</code></pre></div></div>
+<p>Once you are all set up, select <strong>File Explorer</strong> and then the <code>docchat</code> folder. You should have all the files structured as below.</p>
+<p><img src="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/909Qxu_0RSPdGXBY-fuJsA/docchat-structure.png" alt="files-structure"></p>
+<ol start="2">
+<li>Next, set up a virtual environment for the project and install the required libraries.</li>
+</ol>
+<p>Note you can run the snippet directly by clicking the run button <code>&gt;_</code>. It will take <strong>3-5 minutes</strong> to install all the required libraries. Feel free to go grab a coffee while you wait!</p>
+<p>The following command installs the key libraries that power <strong>DocChat</strong>:</p>
+<ul>
+<li><p><code>docling</code> – Handles document processing, chunking, and structured data extraction</p>
+</li>
+<li><p><code>langgraph</code> – Enables the multi-agent workflow, allowing different AI agents to collaborate efficiently</p>
+</li>
+<li><p><code>chromadb</code> – Provides fast, efficient vector search, ensuring accurate document retrieval</p>
+</li>
+<li><p><code>langchain</code> <strong>(RAG)</strong> – Facilitates retrieval-augmented generation, integrating retrieval strategies with LLM-based reasoning</p>
+</li>
+<li><p><code>gradio</code> - Builds the user-friendly web interface</p>
+</li>
+<li><p><code>ibm_watsonx_ai</code> - Interacts with WatsonX models</p>
+</li>
+</ul>
+<div><div><div><div>bash</div></div><div></div></div><div><pre><code><span>cd</span> /home/project/docchat
+python3.11 -m venv venv
+<span>source</span> venv/bin/activate <span># activate venv</span>
+python -m pip install -r requirements.txt
+</code></pre></div></div>
+<blockquote>
+<p>This lab uses Python 3.11 in the virtual environment <code>venv</code>. Every command block in this lab that runs Python starts by activating it, so it works in any terminal. If you open a new terminal and type commands yourself, run <code>cd /home/project/docchat &amp;&amp; source venv/bin/activate</code> first, and check that <code>(venv)</code> appears at the start of the prompt. Without it, <code>python</code> gives <code>command not found</code>, and <code>python3</code> is a different Python (3.10) that cannot see the packages installed in <code>venv</code>.</p>
+</blockquote>
+<p>Now that your environment is set up, you're ready to start building your DocChat!</p>
+</div></section>
+<section id="section-5"><h1>Understand why multi-agent RAG is used</h1><div>
+
+<p>A <a href="https://research.ibm.com/blog/retrieval-augmented-generation-RAG?utm_source=skills_network&amp;utm_content=in_lab_content_link&amp;utm_id=Lab-DocChat-v1_1738281360" target="_blank" rel="noopener noreferrer">Naïve RAG (Retrieval-Augmented Generation)</a> pipeline is often insufficient for handling long, structured documents due to several limitations:</p>
+<ul>
+<li><p><strong>Limited query understanding</strong>: Naïve RAG processes queries at a single level, failing to break down complex questions into multiple reasoning steps. This results in shallow or incomplete answers when dealing with multi-faceted queries.</p>
+</li>
+<li><p><strong>No hallucination detection or error handling</strong>: Traditional RAG pipelines lack a verification step. This means that if a response contains hallucinated or incorrect information, there's no mechanism to detect, correct, or refine the output.</p>
+</li>
+<li><p><strong>Inability to handle out-of-scope queries</strong>: Without a proper scope-checking mechanism, Naïve RAG may attempt to generate answers even when no relevant information exists, leading to misleading or fabricated responses.</p>
+</li>
+<li><p><strong>Inefficient multi-document retrieval</strong>: When multiple documents are uploaded, a Naïve RAG system might retrieve irrelevant or suboptimal passages, failing to select the most relevant content dynamically.</p>
+</li>
+</ul>
+<p>To overcome these challenges, DocChat implements a multi-agent RAG research system, which introduces intelligent agents to enhance retrieval, reasoning, and verification.</p>
+<h2 id="section-5-heading-15">How multi-agent RAG solves these issues</h2>
+<h3 id="section-5-heading-16">Scope checking &amp; routing</h3>
+<ul>
+<li>A Scope-Checking Agent first determines whether the user's question is relevant to the uploaded documents. If the query is out of scope, DocChat explicitly informs the user instead of generating hallucinated responses.</li>
+</ul>
+<h3 id="section-5-heading-17">Dynamic multi-step query processing</h3>
+<ul>
+<li><p>For complex queries, an Agent Workflow ensures that the question is broken into smaller sub-steps, retrieving the necessary information before synthesizing a complete response.</p>
+</li>
+<li><p>For example, if a question requires comparing two sections of a document, an agent-based approach recognizes this need, retrieves both parts separately, and constructs a comparative analysis in the final answer.</p>
+</li>
+</ul>
+<h3 id="section-5-heading-18">Hybrid retrieval for multi-document contexts</h3>
+<p>When multiple documents are uploaded, the Hybrid Retriever (BM25 + Vector Search) ensures that the most relevant document(s) are selected dynamically, improving accuracy over traditional retrieval pipelines.</p>
+<h3 id="section-5-heading-19">Fact verification &amp; self-correction</h3>
+<ul>
+<li><p>After an initial response is generated, a Verification Agent cross-checks the output against the retrieved documents.</p>
+</li>
+<li><p>If any contradictions or unsupported claims are found, the Self-Correction Mechanism refines the answer before presenting it to the user.</p>
+</li>
+</ul>
+<h3 id="section-5-heading-20">Shared global state for context awareness</h3>
+<ul>
+<li><p>The Agent Workflow maintains a shared state, allowing each step (retrieval, reasoning, verification) to reference previous interactions and refine responses dynamically.</p>
+</li>
+<li><p>This enables context-aware follow-up questions, ensuring that users can refine their queries without losing track of previous answers.</p>
+</li>
+</ul>
+</div></section>
+<section id="section-6"><h1>Project overview</h1><div>
+
+<h3 id="section-6-heading-21">Below is a breakdown of DocChat's workflow</h3>
+<hr>
+<p><img src="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/mbb8Z17CXEGPYd3V5FhZYg/project-overview.jpg" alt="project overview"></p>
+<hr>
+<h4 id="section-6-heading-22">1 - User query processing &amp; relevance analysis</h4>
+<ul>
+<li><p>The system starts when a user submits a question about their uploaded document(s)</p>
+</li>
+<li><p>Before retrieving any data, DocChat first analyzes query relevance to determine if the question is within the scope of the uploaded content</p>
+</li>
+</ul>
+<h4 id="section-6-heading-23">2 - Routing &amp; query categorization</h4>
+<ul>
+<li><p>The query is routed through an intelligent agent that decides whether the system can answer it using the document(s):</p>
+<ul>
+<li><p><strong>In scope</strong>: Proceed with document retrieval and response generation.</p>
+</li>
+<li><p><strong>Not in scope</strong>: Inform the user that the question cannot be answered based on the provided documents, preventing hallucinations.</p>
+</li>
+</ul>
+</li>
+</ul>
+<h4 id="section-6-heading-24">3 - Multi-agent research &amp; document retrieval</h4>
+<ul>
+<li><p>If the query is relevant, DocChat retrieves relevant document sections from a hybrid search system:</p>
+<ul>
+<li><p>Docling converts the document into a structured Markdown format for better chunking</p>
+</li>
+<li><p>LangChain splits the document into logical chunks based on headers and stores them in ChromaDB (a vector store)</p>
+</li>
+<li><p>The retrieval module searches for the most contextually relevant document chunks using BM25 and vector search</p>
+</li>
+</ul>
+</li>
+</ul>
+<h4 id="section-6-heading-25">4 - Answer generation &amp; verification loop</h4>
+<ul>
+<li><p>Conduct research:</p>
+<ul>
+<li><p>The research agent generates an initial answer based on retrieved content</p>
+</li>
+<li><p>A sub-process starts where queries are dynamically generated for more precise retrieval</p>
+</li>
+</ul>
+</li>
+<li><p>Verification process:</p>
+<ul>
+<li><p>The verification agent cross-checks the generated response against the retrieved content</p>
+</li>
+<li><p>If the response is fully supported, the system finalizes and returns the answer</p>
+</li>
+<li><p>If verification fails (e.g., hallucinations, unsupported claims), the system re-runs the research step until a verifiable response is found</p>
+</li>
+</ul>
+</li>
+</ul>
+<h4 id="section-6-heading-26">5 - Response finalization</h4>
+<ul>
+<li><p>After verification is complete, DocChat returns the final response to the user</p>
+</li>
+<li><p>The workflow ensures that each answer is sourced directly from the provided document(s), preventing fabrication or unreliable outputs</p>
+</li>
+</ul>
+<p>In the next step, start by building the vector database.</p>
+</div></section>
+<section id="section-7"><h1>Build vector database</h1><div>
+
+<h2 id="section-7-heading-27">1. Document parsing with Docling</h2>
+<p>Processing PDFs with <strong>complex structures, tables, and intricate layouts</strong> requires careful selection of a reliable document parsing tool. Many libraries struggle with accuracy when dealing with nested tables, multi-column formats, or scanned PDFs, often resulting in misaligned text, missing data, or broken layouts.</p>
+<p>To overcome these challenges, DocChat leverages <a href="https://github.com/DS4SD/docling" target="_blank" rel="noopener noreferrer">Docling</a>—an open-source document processing library designed for high-precision parsing and structured data extraction.</p>
+<h3 id="section-7-heading-28">Why Docling?</h3>
+<ul>
+<li><p><strong>Accurate table &amp; layout parsing</strong>: Recognizes complex table structures, reading sequences, and multi-column layouts</p>
+</li>
+<li><p><strong>Multi-format support</strong>: Reads and exports documents in Markdown, JSON, PDF, DOCX, PPTX, XLSX, HTML, AsciiDoc, and images</p>
+</li>
+<li><p><strong>OCR for scanned PDFs</strong>: Extracts text from scanned documents using optical character recognition (OCR)</p>
+</li>
+<li><p><strong>Seamless integration with LangChain</strong>: Enables structured chunking for better retrieval and vector search in ChromaDB</p>
+</li>
+</ul>
+<p>To showcase Docling's superiority over LangChain in handling complex PDFs, we compare both tools on two types of scanned PDF documents: <a href="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/ZuJr98YqE3X-PD3afPqYSQ/sample.png" title="one saved as an image file" target="_blank" rel="noopener noreferrer">one saved as an image file</a> and <a href="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/l_FOzUo4tpjUyBmfZ9ilVw/ocr-test.pdf" title="another saved as a standard PDF." target="_blank" rel="noopener noreferrer">another saved as a standard PDF.</a></p>
+<p>Click the button below to inspect the file <code>test1.py</code></p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<p></p>
+<p>This script compares Docling and LangChain in parsing text from PDF documents. It processes PDFs using both approaches and prints the extracted content for evaluation.</p>
+<h4 id="section-7-heading-29">The Docling approach</h4>
+<ul>
+<li><p>Uses <code>DocumentConverter</code> to extract structured content</p>
+</li>
+<li><p>Converts the PDF into Markdown format</p>
+</li>
+<li><p>Splits the extracted content based on headers using <code>MarkdownHeaderTextSplitter</code></p>
+</li>
+<li><p>Prints the full extracted sections for review</p>
+</li>
+</ul>
+<h4 id="section-7-heading-30">LangChain approach</h4>
+<ul>
+<li><p>Uses <code>PyPDFLoader</code> to load the document</p>
+</li>
+<li><p>Extracts raw text from each PDF page</p>
+</li>
+<li><p>Prints the entire extracted text</p>
+</li>
+</ul>
+<p>Execute the code below to run the script.</p>
+<div><div><div><div>bash</div></div><div></div></div><div><pre><code><span>cd</span> /home/project/docchat &amp;&amp; <span>source</span> venv/bin/activate
+python <span>test</span>/test1.py
+</code></pre></div></div>
+<p>After a few minutes, you should see this output in the terminal:</p>
+<p>As demonstrated in the results, Docling successfully extracts text from both scanned file versions, whether saved as an image or as a PDF. In contrast, LangChain's built-in PyPDFLoader fails to extract text from both cases, highlighting a major limitation.</p>
+<p>This occurs because PyPDFLoader is designed for digitally generated PDFs that contain embedded text, rather than scanned documents where the text is essentially an image. Since LangChain does not have built-in OCR (Optical Character Recognition) capabilities, it cannot process PDFs that contain scanned images of text, making it ineffective for handling historical documents, academic papers, or other non-digitally generated content.</p>
+<p>On the other hand, Docling is equipped to handle both structured and unstructured PDFs, including scanned documents, making it a far more versatile and reliable tool for text extraction in complex scenarios. This demonstrates Docling's advantage in working with real-world PDFs, where many documents are scanned rather than digitally created.</p>
+<h2 id="section-7-heading-31">2. Building a vector database with ChromaDB</h2>
+<p>Once documents have been parsed and structured using <strong>Docling</strong>, the next step is to efficiently store and retrieve relevant document chunks. This is where <strong>ChromaDB</strong> comes into play—a high-performance vector database optimized for fast and accurate similarity search.</p>
+<h3 id="section-7-heading-32"><strong>What is Chroma DB?</strong></h3>
+<p><a href="https://github.com/chroma-core/chroma" target="_blank" rel="noopener noreferrer">Chroma DB</a> is an open-source vector database optimized for fast and scalable similarity search. It enables efficient storage, retrieval, and ranking of document embeddings, making it a key component of RAG workflows.</p>
+<h3 id="section-7-heading-33">Why ChromaDB?</h3>
+<ul>
+<li><p><strong>Blazing-fast vector search</strong>: Finds the most relevant document chunks in milliseconds</p>
+</li>
+<li><p><strong>Persistent storage</strong>: Keeps embeddings saved for reuse across sessions</p>
+</li>
+<li><p><strong>Seamless LangChain integration</strong>: Works natively with LangChain for retrieval-augmented generation (RAG)</p>
+</li>
+<li><p><strong>Scalable and lightweight</strong>: Handles millions of embeddings efficiently without complex infrastructure</p>
+</li>
+</ul>
+<p>Click the button below to open the <code>file_handler.py</code> file, where Docling is used to process uploaded documents.</p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<p></p>
+<p>Then, click the solution below and copy-paste the code into <code>file_handler.py</code></p>
+<div><details>
+<summary>Click for the solution</summary><div><div><div><div><div>python</div></div><div></div></div><div><pre><code><span>import</span> os
+<span>import</span> hashlib
+<span>import</span> pickle
+<span>from</span> datetime <span>import</span> datetime, timedelta
+<span>from</span> pathlib <span>import</span> Path
+<span>from</span> typing <span>import</span> <span>List</span>
+<span>from</span> docling.document_converter <span>import</span> DocumentConverter
+<span>from</span> langchain_text_splitters <span>import</span> MarkdownHeaderTextSplitter
+<span>from</span> config <span>import</span> constants
+<span>from</span> config.settings <span>import</span> settings
+<span>from</span> utils.logging <span>import</span> logger
+
+<span>class</span> <span>DocumentProcessor</span>:
+    <span>def</span> <span>__init__</span>(<span>self</span>):
+        <span>self</span>.headers = [(<span>"#"</span>, <span>"Header 1"</span>), (<span>"##"</span>, <span>"Header 2"</span>)]
+        <span>self</span>.cache_dir = Path(settings.CACHE_DIR)
+        <span>self</span>.cache_dir.mkdir(parents=<span>True</span>, exist_ok=<span>True</span>)
+
+    <span>def</span> <span>validate_files</span>(<span>self, files: <span>List</span></span>) -&gt; <span>None</span>:
+        <span>"""Validate the total size of the uploaded files."""</span>
+        total_size = <span>sum</span>(os.path.getsize(f.name) <span>for</span> f <span>in</span> files)
+        <span>if</span> total_size &gt; constants.MAX_TOTAL_SIZE:
+            <span>raise</span> ValueError(<span>f"Total size exceeds <span>{constants.MAX_TOTAL_SIZE//<span>1024</span>//<span>1024</span>}</span>MB limit"</span>)
+
+    <span>def</span> <span>process</span>(<span>self, files: <span>List</span></span>) -&gt; <span>List</span>:
+        <span>"""Process files with caching for subsequent queries"""</span>
+        <span>self</span>.validate_files(files)
+        all_chunks = []
+        seen_hashes = <span>set</span>()
+
+        <span>for</span> file <span>in</span> files:
+            <span>try</span>:
+                <span># Generate content-based hash for caching</span>
+                <span>with</span> <span>open</span>(file.name, <span>"rb"</span>) <span>as</span> f:
+                    file_hash = <span>self</span>._generate_hash(f.read())
+
+                cache_path = <span>self</span>.cache_dir / <span>f"<span>{file_hash}</span>.pkl"</span>
+
+                <span>if</span> <span>self</span>._is_cache_valid(cache_path):
+                    logger.info(<span>f"Loading from cache: <span>{file.name}</span>"</span>)
+                    chunks = <span>self</span>._load_from_cache(cache_path)
+                <span>else</span>:
+                    logger.info(<span>f"Processing and caching: <span>{file.name}</span>"</span>)
+                    chunks = <span>self</span>._process_file(file)
+                    <span>self</span>._save_to_cache(chunks, cache_path)
+
+                <span># Deduplicate chunks across files</span>
+                <span>for</span> chunk <span>in</span> chunks:
+                    chunk_hash = <span>self</span>._generate_hash(chunk.page_content.encode())
+                    <span>if</span> chunk_hash <span>not</span> <span>in</span> seen_hashes:
+                        all_chunks.append(chunk)
+                        seen_hashes.add(chunk_hash)
+
+            <span>except</span> Exception <span>as</span> e:
+                logger.error(<span>f"Failed to process <span>{file.name}</span>: <span>{<span>str</span>(e)}</span>"</span>)
+                <span>continue</span>
+
+        logger.info(<span>f"Total unique chunks: <span>{<span>len</span>(all_chunks)}</span>"</span>)
+        <span>return</span> all_chunks
+
+    <span>def</span> <span>_process_file</span>(<span>self, file</span>) -&gt; <span>List</span>:
+        <span>"""Original processing logic with Docling"""</span>
+        <span>if</span> <span>not</span> file.name.endswith((<span>'.pdf'</span>, <span>'.docx'</span>, <span>'.txt'</span>, <span>'.md'</span>)):
+            logger.warning(<span>f"Skipping unsupported file type: <span>{file.name}</span>"</span>)
+            <span>return</span> []
+
+        converter = DocumentConverter()
+        markdown = converter.convert(file.name).document.export_to_markdown()
+        splitter = MarkdownHeaderTextSplitter(<span>self</span>.headers)
+        <span>return</span> splitter.split_text(markdown)
+
+    <span>def</span> <span>_generate_hash</span>(<span>self, content: <span>bytes</span></span>) -&gt; <span>str</span>:
+        <span>return</span> hashlib.sha256(content).hexdigest()
+
+    <span>def</span> <span>_save_to_cache</span>(<span>self, chunks: <span>List</span>, cache_path: Path</span>):
+        <span>with</span> <span>open</span>(cache_path, <span>"wb"</span>) <span>as</span> f:
+            pickle.dump({
+                <span>"timestamp"</span>: datetime.now().timestamp(),
+                <span>"chunks"</span>: chunks
+            }, f)
+
+    <span>def</span> <span>_load_from_cache</span>(<span>self, cache_path: Path</span>) -&gt; <span>List</span>:
+        <span>with</span> <span>open</span>(cache_path, <span>"rb"</span>) <span>as</span> f:
+            data = pickle.load(f)
+        <span>return</span> data[<span>"chunks"</span>]
+
+    <span>def</span> <span>_is_cache_valid</span>(<span>self, cache_path: Path</span>) -&gt; <span>bool</span>:
+        <span>if</span> <span>not</span> cache_path.exists():
+            <span>return</span> <span>False</span>
+
+        cache_age = datetime.now() - datetime.fromtimestamp(cache_path.stat().st_mtime)
+        <span>return</span> cache_age &lt; timedelta(days=settings.CACHE_EXPIRE_DAYS)
+</code></pre></div></div>
+
+
+</div></details></div>
+
+<h2 id="section-7-heading-34"><strong>Overview</strong></h2>
+<p>The <code>DocumentProcessor</code> class is responsible for handling <strong>document parsing, caching, and chunking</strong>. It ensures efficient processing by:</p>
+<ul>
+<li><p><strong>Validating file sizes</strong> before processing</p>
+</li>
+<li><p><strong>Using caching</strong> to avoid redundant processing of previously uploaded files</p>
+</li>
+<li><p><strong>Extracting structured content</strong> from documents using <strong>Docling</strong></p>
+</li>
+<li><p><strong>Splitting text into chunks</strong> using <strong>MarkdownHeaderTextSplitter</strong> for better retrieval in vector databases</p>
+</li>
+</ul>
+<hr>
+<h2 id="section-7-heading-35"><strong>Function breakdown</strong></h2>
+<h3 id="section-7-heading-36"><code>__init__(self)</code></h3>
+<ul>
+<li><p>Initializes the <strong>document processor</strong> with:</p>
+<ul>
+<li><p>A predefined <strong>header structure</strong> for Markdown-based chunking</p>
+</li>
+<li><p>A <strong>cache directory</strong> for storing processed document chunks</p>
+</li>
+<li><p>Ensures that the <strong>cache directory exists</strong></p>
+</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h3 id="section-7-heading-37"><code>validate_files(self, files: List) -&gt; None</code></h3>
+<ul>
+<li><p><strong>Purpose</strong>: Ensures that the total size of uploaded files does not exceed a predefined limit</p>
+</li>
+<li><p><strong>How it works</strong>:</p>
+<ul>
+<li><p>Computes the total size of all uploaded files</p>
+</li>
+<li><p>Compares the total size against <code>constants.MAX_TOTAL_SIZE</code></p>
+</li>
+<li><p>Raises a <code>ValueError</code> if the limit is exceeded</p>
+</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h3 id="section-7-heading-38"><code>process(self, files: List) -&gt; List</code></h3>
+<ul>
+<li><p><strong>Purpose</strong>: Handles the entire document processing pipeline, including caching and deduplication</p>
+</li>
+<li><p><strong>How it works</strong>:</p>
+<ul>
+<li><p><strong>Validates</strong> the uploaded files</p>
+</li>
+<li><p><strong>Generates a hash</strong> of each file's content to check if it has been processed before</p>
+</li>
+<li><p>If cached, <strong>loads the data from cache</strong></p>
+</li>
+<li><p>If not cached, <strong>processes the file</strong> using <code>_process_file()</code> and <strong>stores the results in cache</strong></p>
+</li>
+<li><p>Ensures that <strong>no duplicate chunks</strong> are stored across multiple files</p>
+</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h3 id="section-7-heading-39"><code>_process_file(self, file) -&gt; List</code></h3>
+<ul>
+<li><p><strong>Purpose</strong>: Converts the document into Markdown and splits it into structured text chunks</p>
+</li>
+<li><p><strong>How it works</strong>:</p>
+<ul>
+<li><p><strong>Skips unsupported file types</strong> (only processes <code>.pdf</code>, <code>.docx</code>, <code>.txt</code>, and <code>.md</code>)</p>
+</li>
+<li><p>Uses <strong>Docling's</strong> <code>DocumentConverter</code> to convert the file to <strong>Markdown</strong>.</p>
+</li>
+<li><p>Splits the extracted Markdown text using <strong>MarkdownHeaderTextSplitter</strong>.</p>
+</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h3 id="section-7-heading-40"><code>_generate_hash(self, content: bytes) -&gt; str</code></h3>
+<ul>
+<li><p><strong>Purpose</strong>: Generates a <strong>unique SHA-256 hash</strong> from document content</p>
+</li>
+<li><p><strong>Use case</strong>: Helps in detecting duplicate files and chunks.</p>
+</li>
+</ul>
+<hr>
+<h3 id="section-7-heading-41"><code>_save_to_cache(self, chunks: List, cache_path: Path)</code></h3>
+<ul>
+<li><p><strong>Purpose</strong>: Saves the processed document chunks in a <strong>pickle file</strong> for future use</p>
+</li>
+<li><p><strong>How it works</strong>:</p>
+<ul>
+<li>Stores the <code>chunks</code> along with a <strong>timestamp</strong> for expiration checking</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h3 id="section-7-heading-42"><code>_load_from_cache(self, cache_path: Path) -&gt; List</code></h3>
+<ul>
+<li><p><strong>Purpose</strong>: Loads cached document chunks from a previously processed file</p>
+</li>
+<li><p><strong>How it works</strong>:</p>
+<ul>
+<li>Opens the cached pickle file and <strong>extracts stored document chunks</strong></li>
+</ul>
+</li>
+</ul>
+<hr>
+<h3 id="section-7-heading-43"><code>_is_cache_valid(self, cache_path: Path) -&gt; bool</code></h3>
+<ul>
+<li><p><strong>Purpose</strong>: Checks if the cached file is <strong>still valid</strong> (not expired)</p>
+</li>
+<li><p><strong>How it works</strong>:</p>
+<ul>
+<li><p>Compares the <strong>modification timestamp</strong> of the cached file against the <code>CACHE_EXPIRE_DAYS</code> setting.</p>
+</li>
+<li><p>If the file is <strong>older than the expiration threshold</strong>, it is considered <strong>invalid</strong>.</p>
+</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h3 id="section-7-heading-44"><strong>Quick function recap</strong></h3>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>init()</td>
+<td>Initializes cache directory and header settings.</td>
+</tr>
+<tr>
+<td>validate_files(files: List)</td>
+<td>Ensures that uploaded files do not exceed the size limit.</td>
+</tr>
+<tr>
+<td>process(files: List) -&gt; List</td>
+<td>Handles document processing, caching, and deduplication.</td>
+</tr>
+<tr>
+<td>_process_file(file) -&gt; List</td>
+<td>Converts a document into Markdown and splits it into chunks.</td>
+</tr>
+<tr>
+<td>_generate_hash(content: bytes) -&gt; str</td>
+<td>Creates a unique hash of file content.</td>
+</tr>
+<tr>
+<td>_save_to_cache(chunks: List, cache_path: Path)</td>
+<td>Saves processed document chunks to cache.</td>
+</tr>
+<tr>
+<td>_load_from_cache(cache_path: Path) -&gt; List</td>
+<td>Loads cached document chunks if available.</td>
+</tr>
+<tr>
+<td>_is_cache_valid(cache_path: Path) -&gt; bool</td>
+<td>Checks if a cached file is still valid.</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="section-7-heading-45"><strong>Summary</strong></h2>
+<p>The <code>DocumentProcessor</code> class ensures <strong>efficient document parsing and retrieval</strong> by leveraging:</p>
+<ul>
+<li><p>Docling for structured content extraction</p>
+</li>
+<li><p>ChromaDB-compatible chunking for vector search</p>
+</li>
+<li><p>A caching system to avoid redundant processing</p>
+</li>
+</ul>
+<p>By using this approach, <strong>DocChat</strong> can efficiently retrieve relevant document chunks, making AI-powered retrieval-augmented generation (RAG) more scalable.</p>
+</div></section>
+<section id="section-8"><h1>LangGraph multi-agent system structure</h1><div>
+
+<h2 id="section-8-heading-46"><strong>Understanding LangGraph: a multi-agent orchestration framework</strong></h2>
+<h2 id="section-8-heading-47">1. What is agentic AI?</h2>
+<p><a href="https://www.ibm.com/think/insights/agentic-ai?utm_source=skills_network&amp;utm_content=in_lab_content_link&amp;utm_id=Lab-nutricoach-v1_1737477753" target="_blank" rel="noopener noreferrer">Agentic AI</a> describes a system or program that can independently execute tasks for a user or another system. It autonomously designs workflows, utilizes available tools, makes decisions, takes actions, solves complex problems, and interacts with external environments, extending its capabilities beyond the data used to train its machine learning (ML) models.</p>
+<h2 id="section-8-heading-48">2. What is a multi-agent system (MAS)?</h2>
+<p>A <a href="https://www.ibm.com/think/topics/multiagent-system?utm_source=skills_network&amp;utm_content=in_lab_content_link&amp;utm_id=Lab-nutricoach-v1_1737477753" target="_blank" rel="noopener noreferrer">multi-agent system (MAS)</a> is composed of multiple artificial intelligence (AI) agents collaborating to carry out tasks for a user or another system.</p>
+<h2 id="section-8-heading-49">3. Key relationship between agentic AI and MAS</h2>
+<table>
+<thead>
+<tr>
+<th>Characteristic</th>
+<th>Agentic AI</th>
+<th>Multi-agent systems (MAS)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Autonomy</td>
+<td>Central focus—autonomous task execution</td>
+<td>May include agents with varying levels of autonomy</td>
+</tr>
+<tr>
+<td>Interaction</td>
+<td>Limited to tools, systems, or environments</td>
+<td>Key focus—agents interact, communicate, and coordinate</td>
+</tr>
+<tr>
+<td>Scope</td>
+<td>Individual agent</td>
+<td>Multiple agents in a shared system</td>
+</tr>
+<tr>
+<td>Dependency</td>
+<td>Agentic AI can exist independently</td>
+<td>MAS may involve agentic AI but doesn't require it</td>
+</tr>
+</tbody></table>
+<h2 id="section-8-heading-50">4. <strong>What is LangGraph?</strong></h2>
+<p>LangGraph is an <strong>open-source Python framework</strong> designed for <strong>multi-agent workflows</strong> in AI applications. It extends <strong>LangChain</strong> by enabling <strong>graph-based state management</strong>, making it easier to coordinate multiple AI agents in structured workflows.</p>
+<p>LangGraph is particularly useful in RAG and <strong>multi-step reasoning</strong>, where multiple agents collaborate to refine, verify, and improve responses dynamically.</p>
+<h3 id="section-8-heading-51"><strong>Key features of LangGraph</strong></h3>
+<ul>
+<li><p><strong>Graph-based execution</strong>: Workflows are defined as state machines, allowing structured decision-making</p>
+</li>
+<li><p><strong>Multi-agent coordination</strong>: Easily integrates multiple agents, each responsible for a specific task</p>
+</li>
+<li><p><strong>Dynamic state management</strong>: Maintains memory and enables iterative refinement of AI-generated responses</p>
+</li>
+<li><p><strong>Supports loops &amp; conditionals</strong>: Workflows can adapt based on real-time decisions</p>
+</li>
+</ul>
+<hr>
+<h2 id="section-8-heading-52">5. <strong>How does LangGraph work?</strong></h2>
+<p>LangGraph operates on the principle of <strong>stateful workflows</strong>, where each step in the process is defined as a <strong>node</strong> in a directed graph. The edges define <strong>transitions</strong> between nodes based on logic.</p>
+<p>A LangGraph workflow consists of:</p>
+<ul>
+<li><p><strong>Nodes</strong>: They represent individual processing steps (for example, research, verification).</p>
+</li>
+<li><p><strong>Edges</strong>: They define the flow of execution (for example, go to verification after research).</p>
+</li>
+<li><p><strong>State objects</strong>: They store data passed between agents.</p>
+</li>
+<li><p><strong>Conditional transitions</strong> → Allow decision-making between nodes.</p>
+</li>
+</ul>
+<hr>
+<h2 id="section-8-heading-53">6. <strong>Graph structure for this project</strong></h2>
+<p>The <strong>AgentWorkflow</strong> class constructs the multi-agent system using <strong>LangGraph's</strong> <code>StateGraph</code>, ensuring a structured approach to information retrieval and verification.</p>
+<img src="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/3u1WREmhVmC-X-BzeFWIZw/graph-diagram.jpg" alt="graph-diagram" width="80%" height="80%">
+
+<h3 id="section-8-heading-54"><strong>Workflow breakdown</strong></h3>
+<ol>
+<li><p><strong>Check relevance</strong> – The <strong>RelevanceChecker</strong> determines if the query can be answered based on the retrieved documents.</p>
+<ul>
+<li><p>If relevant → Proceed to research</p>
+</li>
+<li><p>If irrelevant → Terminate workflow</p>
+</li>
+</ul>
+</li>
+<li><p><strong>Research step</strong> – The <strong>ResearchAgent</strong> generates a draft answer using relevant documents.</p>
+</li>
+<li><p><strong>Verification step</strong> – The <strong>VerificationAgent</strong> assesses the draft answer for accuracy and relevance.</p>
+</li>
+<li><p><strong>Decision making</strong> – Based on verification:</p>
+<ul>
+<li><p>If the answer lacks support → Re-research and refine</p>
+</li>
+<li><p>If verified → End workflow</p>
+</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h3 id="section-8-heading-55"><strong>LangGraph implementation</strong></h3>
+<p>Click the button below to open the <code>workflow.py</code> file.</p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<p></p>
+<p>Then, click the solution below and copy-paste the code into <code>workflow.py</code></p>
+<div><details>
+<summary>Click for the solution</summary><div><div><div><div><div>python</div></div><div></div></div><div><pre><code><span>from</span> langgraph.graph <span>import</span> StateGraph, END
+<span>from</span> typing <span>import</span> TypedDict, <span>List</span>, <span>Dict</span>
+<span>from</span> .research_agent <span>import</span> ResearchAgent
+<span>from</span> .verification_agent <span>import</span> VerificationAgent
+<span>from</span> .relevance_checker <span>import</span> RelevanceChecker
+<span>from</span> langchain.schema <span>import</span> Document
+<span>from</span> langchain.retrievers <span>import</span> EnsembleRetriever
+<span>import</span> logging
+
+logger = logging.getLogger(__name__)
+
+<span>class</span> <span>AgentState</span>(<span>TypedDict</span>):
+    question: <span>str</span>
+    documents: <span>List</span>[Document]
+    draft_answer: <span>str</span>
+    verification_report: <span>str</span>
+    is_relevant: <span>bool</span>
+    retriever: EnsembleRetriever
+
+<span>class</span> <span>AgentWorkflow</span>:
+    <span>def</span> <span>__init__</span>(<span>self</span>):
+        <span>self</span>.researcher = ResearchAgent()
+        <span>self</span>.verifier = VerificationAgent()
+        <span>self</span>.relevance_checker = RelevanceChecker()
+        <span>self</span>.compiled_workflow = <span>self</span>.build_workflow()  <span># Compile once during initialization</span>
+
+    <span>def</span> <span>build_workflow</span>(<span>self</span>):
+        <span>"""Create and compile the multi-agent workflow."""</span>
+        workflow = StateGraph(AgentState)
+
+        <span># Add nodes</span>
+        workflow.add_node(<span>"check_relevance"</span>, <span>self</span>._check_relevance_step)
+        workflow.add_node(<span>"research"</span>, <span>self</span>._research_step)
+        workflow.add_node(<span>"verify"</span>, <span>self</span>._verification_step)
+
+        <span># Define edges</span>
+        workflow.set_entry_point(<span>"check_relevance"</span>)
+        workflow.add_conditional_edges(
+            <span>"check_relevance"</span>,
+            <span>self</span>._decide_after_relevance_check,
+            {
+                <span>"relevant"</span>: <span>"research"</span>,
+                <span>"irrelevant"</span>: END
+            }
+        )
+        workflow.add_edge(<span>"research"</span>, <span>"verify"</span>)
+        workflow.add_conditional_edges(
+            <span>"verify"</span>,
+            <span>self</span>._decide_next_step,
+            {
+                <span>"re_research"</span>: <span>"research"</span>,
+                <span>"end"</span>: END
+            }
+        )
+        <span>return</span> workflow.<span>compile</span>()
+
+    <span>def</span> <span>_check_relevance_step</span>(<span>self, state: AgentState</span>) -&gt; <span>Dict</span>:
+        retriever = state[<span>"retriever"</span>]
+        classification = <span>self</span>.relevance_checker.check(
+            question=state[<span>"question"</span>],
+            retriever=retriever,
+            k=<span>20</span>
+        )
+
+        <span>if</span> classification == <span>"CAN_ANSWER"</span>:
+            <span># We have enough info to proceed</span>
+            <span>return</span> {<span>"is_relevant"</span>: <span>True</span>}
+
+        <span>elif</span> classification == <span>"PARTIAL"</span>:
+            <span># There's partial coverage, but we can still proceed</span>
+            <span>return</span> {
+                <span>"is_relevant"</span>: <span>True</span>
+            }
+
+        <span>else</span>:  <span># classification == "NO_MATCH"</span>
+            <span>return</span> {
+                <span>"is_relevant"</span>: <span>False</span>,
+                <span>"draft_answer"</span>: <span>"This question isn't related (or there's no data) for your query. Please ask another question relevant to the uploaded document(s)."</span>
+            }
+
+
+    <span>def</span> <span>_decide_after_relevance_check</span>(<span>self, state: AgentState</span>) -&gt; <span>str</span>:
+        decision = <span>"relevant"</span> <span>if</span> state[<span>"is_relevant"</span>] <span>else</span> <span>"irrelevant"</span>
+        <span>print</span>(<span>f"[DEBUG] _decide_after_relevance_check -&gt; <span>{decision}</span>"</span>)
+        <span>return</span> decision
+
+    <span>def</span> <span>full_pipeline</span>(<span>self, question: <span>str</span>, retriever: EnsembleRetriever</span>):
+        <span>try</span>:
+            <span>print</span>(<span>f"[DEBUG] Starting full_pipeline with question='<span>{question}</span>'"</span>)
+            documents = retriever.invoke(question)
+            logger.info(<span>f"Retrieved <span>{<span>len</span>(documents)}</span> relevant documents (from .invoke)"</span>)
+
+            initial_state = AgentState(
+                question=question,
+                documents=documents,
+                draft_answer=<span>""</span>,
+                verification_report=<span>""</span>,
+                is_relevant=<span>False</span>,
+                retriever=retriever
+            )
+
+            final_state = <span>self</span>.compiled_workflow.invoke(initial_state)
+
+            <span>return</span> {
+                <span>"draft_answer"</span>: final_state[<span>"draft_answer"</span>],
+                <span>"verification_report"</span>: final_state[<span>"verification_report"</span>]
+            }
+        <span>except</span> Exception <span>as</span> e:
+            logger.error(<span>f"Workflow execution failed: <span>{e}</span>"</span>)
+            <span>raise</span>
+
+    <span>def</span> <span>_research_step</span>(<span>self, state: AgentState</span>) -&gt; <span>Dict</span>:
+        <span>print</span>(<span>f"[DEBUG] Entered _research_step with question='<span>{state[<span>'question'</span>]}</span>'"</span>)
+        result = <span>self</span>.researcher.generate(state[<span>"question"</span>], state[<span>"documents"</span>])
+        <span>print</span>(<span>"[DEBUG] Researcher returned draft answer."</span>)
+        <span>return</span> {<span>"draft_answer"</span>: result[<span>"draft_answer"</span>]}
+
+    <span>def</span> <span>_verification_step</span>(<span>self, state: AgentState</span>) -&gt; <span>Dict</span>:
+        <span>print</span>(<span>"[DEBUG] Entered _verification_step. Verifying the draft answer..."</span>)
+        result = <span>self</span>.verifier.check(state[<span>"draft_answer"</span>], state[<span>"documents"</span>])
+        <span>print</span>(<span>"[DEBUG] VerificationAgent returned a verification report."</span>)
+        <span>return</span> {<span>"verification_report"</span>: result[<span>"verification_report"</span>]}
+
+    <span>def</span> <span>_decide_next_step</span>(<span>self, state: AgentState</span>) -&gt; <span>str</span>:
+        verification_report = state[<span>"verification_report"</span>]
+        <span>print</span>(<span>f"[DEBUG] _decide_next_step with verification_report='<span>{verification_report}</span>'"</span>)
+        <span>if</span> <span>"Supported: NO"</span> <span>in</span> verification_report <span>or</span> <span>"Relevant: NO"</span> <span>in</span> verification_report:
+            logger.info(<span>"[DEBUG] Verification indicates re-research needed."</span>)
+            <span>return</span> <span>"re_research"</span>
+        <span>else</span>:
+            logger.info(<span>"[DEBUG] Verification successful, ending workflow."</span>)
+            <span>return</span> <span>"end"</span>
+</code></pre></div></div>
+
+
+</div></details></div>
+
+<p>In the code, the <code>StateGraph</code> defines the workflow structure:</p>
+<ul>
+<li><p><strong>Nodes</strong> represent different stages (<code>check_relevance</code>, <code>research</code>, <code>verify</code>).</p>
+</li>
+<li><p><strong>Edges</strong> define transitions based on conditions.</p>
+</li>
+</ul>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>workflow = StateGraph(AgentState)
+
+<span># Define workflow nodes</span>
+workflow.add_node(<span>"check_relevance"</span>, <span>self</span>._check_relevance_step)
+workflow.add_node(<span>"research"</span>, <span>self</span>._research_step)
+workflow.add_node(<span>"verify"</span>, <span>self</span>._verification_step)
+
+<span># Set entry point</span>
+workflow.set_entry_point(<span>"check_relevance"</span>)
+
+<span># Define conditional transitions</span>
+workflow.add_conditional_edges(
+    <span>"check_relevance"</span>,
+    <span>self</span>._decide_after_relevance_check,
+    {
+        <span>"relevant"</span>: <span>"research"</span>,
+        <span>"irrelevant"</span>: END
+    }
+)
+workflow.add_edge(<span>"research"</span>, <span>"verify"</span>)
+workflow.add_conditional_edges(
+    <span>"verify"</span>,
+    <span>self</span>._decide_next_step,
+    {
+        <span>"re_research"</span>: <span>"research"</span>,
+        <span>"end"</span>: END
+    }
+)
+</code></pre></div></div>
+<p>You can check other files in <code>agents/</code> folder to see how each agent is implemented.</p>
+<p>Click the button below to open <code>relevance_checker.py</code>:</p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<p></p>
+<p>Then, click the solution below and copy-paste the code into <code>relevance_checker.py</code></p>
+<div><details>
+<summary>Click for the solution</summary><div><div><div><div><div>python</div></div><div></div></div><div><pre><code><span>from</span> ibm_watsonx_ai.foundation_models <span>import</span> ModelInference
+<span>from</span> ibm_watsonx_ai <span>import</span> Credentials, APIClient
+<span>from</span> config.settings <span>import</span> settings
+<span>import</span> re
+<span>import</span> logging
+
+logger = logging.getLogger(__name__)
+
+credentials = Credentials(
+                   url = <span>"https://us-south.ml.cloud.ibm.com"</span>,
+                  )
+client = APIClient(credentials)
+
+<span>class</span> <span>RelevanceChecker</span>:
+    <span>def</span> <span>__init__</span>(<span>self</span>):
+        <span># Initialize the WatsonX ModelInference</span>
+        <span>self</span>.model = ModelInference(
+            model_id=<span>"ibm/granite-4-h-small"</span>,
+            credentials=credentials,
+            project_id=<span>"skills-network"</span>,
+            params={<span>"temperature"</span>: <span>0</span>, <span>"max_tokens"</span>: <span>10</span>},
+        )
+
+    <span>def</span> <span>check</span>(<span>self, question: <span>str</span>, retriever, k=<span>3</span></span>) -&gt; <span>str</span>:
+        <span>"""
+        1. Retrieve the top-k document chunks from the global retriever.
+        2. Combine them into a single text string.
+        3. Pass that text + question to the LLM for classification.
+
+        Returns: "CAN_ANSWER", "PARTIAL", or "NO_MATCH".
+        """</span>
+
+        logger.debug(<span>f"RelevanceChecker.check called with question='<span>{question}</span>' and k=<span>{k}</span>"</span>)
+
+        <span># Retrieve doc chunks from the ensemble retriever</span>
+        top_docs = retriever.invoke(question)
+        <span>if</span> <span>not</span> top_docs:
+            logger.debug(<span>"No documents returned from retriever.invoke(). Classifying as NO_MATCH."</span>)
+            <span>return</span> <span>"NO_MATCH"</span>
+
+        <span># Combine the top k chunk texts into one string</span>
+        document_content = <span>"\n\n"</span>.join(doc.page_content <span>for</span> doc <span>in</span> top_docs[:k])
+
+        <span># Create a prompt for the LLM to classify relevance</span>
+        prompt = <span>f"""
+        You are an AI relevance checker between a user's question and provided document content.
+
+        **Instructions:**
+        - Classify how well the document content addresses the user's question.
+        - Respond with only one of the following labels: CAN_ANSWER, PARTIAL, NO_MATCH.
+        - Do not include any additional text or explanation.
+
+        **Labels:**
+        1) "CAN_ANSWER": The passages contain enough explicit information to fully answer the question.
+        2) "PARTIAL": The passages mention or discuss the question's topic but do not provide all the details needed for a complete answer.
+        3) "NO_MATCH": The passages do not discuss or mention the question's topic at all.
+
+        **Important:** If the passages mention or reference the topic or timeframe of the question in any way, even if incomplete, respond with "PARTIAL" instead of "NO_MATCH".
+
+        **Question:** <span>{question}</span>
+        **Passages:** <span>{document_content}</span>
+
+        **Respond ONLY with one of the following labels: CAN_ANSWER, PARTIAL, NO_MATCH**
+        """</span>
+
+        <span># Call the LLM</span>
+        <span>try</span>:
+            response = <span>self</span>.model.chat(
+                messages=[
+                    {
+                        <span>"role"</span>: <span>"user"</span>,
+                        <span>"content"</span>: prompt  <span># Changed from list to string</span>
+                    }
+                ]
+            )
+        <span>except</span> Exception <span>as</span> e:
+            logger.error(<span>f"Error during model inference: <span>{e}</span>"</span>)
+            <span>return</span> <span>"NO_MATCH"</span>
+
+        <span># Extract the content from the response</span>
+        <span>try</span>:
+            llm_response = response[<span>'choices'</span>][<span>0</span>][<span>'message'</span>][<span>'content'</span>].strip().upper()
+            logger.debug(<span>f"LLM response: <span>{llm_response}</span>"</span>)
+        <span>except</span> (IndexError, KeyError) <span>as</span> e:
+            logger.error(<span>f"Unexpected response structure: <span>{e}</span>"</span>)
+            <span>return</span> <span>"NO_MATCH"</span>
+
+        <span>print</span>(<span>f"Checker response: <span>{llm_response}</span>"</span>)
+
+        <span># Validate the response</span>
+        valid_labels = {<span>"CAN_ANSWER"</span>, <span>"PARTIAL"</span>, <span>"NO_MATCH"</span>}
+        <span>if</span> llm_response <span>not</span> <span>in</span> valid_labels:
+            logger.debug(<span>"LLM did not respond with a valid label. Forcing 'NO_MATCH'."</span>)
+            classification = <span>"NO_MATCH"</span>
+        <span>else</span>:
+            logger.debug(<span>f"Classification recognized as '<span>{llm_response}</span>'."</span>)
+            classification = llm_response
+
+        <span>return</span> classification
+</code></pre></div></div>
+
+
+</div></details></div>
+
+<p>**<br>Question**</p>
+<p><strong>Answer</strong></p>
+<p>CancelSave</p>
+<h2 id="section-8-heading-56"><strong>Relevance checker: ensuring query-document alignment</strong></h2>
+<p>The <code>RelevanceChecker</code> is responsible for determining whether retrieved documents contain relevant information to answer a given question. It uses an <strong>ensemble retriever</strong> to fetch document chunks and then leverages IBM watsonX AI for classification. The goal is to categorize relevance into three possible labels:</p>
+<ul>
+<li><p><strong>"CAN_ANSWER"</strong> – The documents provide sufficient information for a full answer.</p>
+</li>
+<li><p><strong>"PARTIAL"</strong> – The documents mention the topic but lack complete details.</p>
+</li>
+<li><p><strong>"NO_MATCH"</strong> – The documents do not discuss the question at all.</p>
+</li>
+</ul>
+<p>This classification helps filter out irrelevant queries, ensuring that further processing is only performed on useful data.</p>
+<hr>
+<h2 id="section-8-heading-57"><strong>How it works</strong></h2>
+<h3 id="section-8-heading-58"><strong>1. Retrieving relevant documents</strong></h3>
+<p>The <code>check()</code> method first retrieves document chunks from an ensemble retriever:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>top_docs = retriever.invoke(question)
+<span>if</span> <span>not</span> top_docs:
+    <span>return</span> <span>"NO_MATCH"</span>
+</code></pre></div></div>
+<p>If no documents are retrieved, it immediately classifies the query as "NO_MATCH".</p>
+<hr>
+<h3 id="section-8-heading-59"><strong>2. Constructing the LLM prompt</strong></h3>
+<p>If relevant documents are found, the system concatenates the <code>top-k</code> document chunks into a single string:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>document_content = <span>"\n\n"</span>.join(doc.page_content <span>for</span> doc <span>in</span> top_docs[:k])
+</code></pre></div></div>
+<p>Then, it generates a prompt for the watsonX AI model:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>prompt = <span>f"""
+You are an AI relevance checker between a user's question and provided document content.
+
+**Instructions:**
+- Classify how well the document content addresses the user's question.
+- Respond with only one of the following labels: CAN_ANSWER, PARTIAL, NO_MATCH.
+...
+**Question:** <span>{question}</span>
+**Passages:** <span>{document_content}</span>
+...
+"""</span>
+</code></pre></div></div>
+<ul>
+<li><p>The prompt clearly instructs the AI model to strictly return one of the three labels.</p>
+</li>
+<li><p>The AI considers both explicit answers and partial mentions before making a decision.</p>
+</li>
+</ul>
+<h3 id="section-8-heading-60"><strong>3. Running the classification model</strong></h3>
+<p>The <code>ModelInference</code> API is used to query IBM watsonX AI:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>response = <span>self</span>.model.chat(
+    messages=[
+        {
+            <span>"role"</span>: <span>"user"</span>,
+            <span>"content"</span>: prompt
+        }
+    ]
+)
+</code></pre></div></div>
+<ul>
+<li><p>The LLM processes the question and passages to determine relevance.</p>
+</li>
+<li><p>If an error occurs (e.g., API failure), the function defaults to "NO_MATCH" to prevent crashes.</p>
+</li>
+</ul>
+<h3 id="section-8-heading-61"><strong>4. Extracting and validating the LLM response</strong></h3>
+<p>Once the AI returns a classification:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>llm_response = response[<span>'choices'</span>][<span>0</span>][<span>'message'</span>][<span>'content'</span>].strip().upper()
+</code></pre></div></div>
+<ul>
+<li>The function ensures that the response is one of the three valid labels:</li>
+</ul>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>valid_labels = {<span>"CAN_ANSWER"</span>, <span>"PARTIAL"</span>, <span>"NO_MATCH"</span>}
+<span>if</span> llm_response <span>not</span> <span>in</span> valid_labels:
+    classification = <span>"NO_MATCH"</span>
+<span>else</span>:
+    classification = llm_response
+</code></pre></div></div>
+<ul>
+<li>If the model returns unexpected text, the function forces "NO_MATCH" to maintain consistency.</li>
+</ul>
+<h2 id="section-8-heading-62"><strong>Research agent: generating initial responses using document context</strong></h2>
+<p>Click the button below to open <code>research_agent.py</code>:</p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<p></p>
+<p>Then, click the solution below and copy-paste the code into <code>research_agent.py</code></p>
+<div><details>
+<summary>Click for the solution</summary><div><div><div><div><div>python</div></div><div></div></div><div><pre><code><span>from</span> ibm_watsonx_ai.foundation_models <span>import</span> ModelInference
+<span>from</span> ibm_watsonx_ai <span>import</span> Credentials, APIClient
+<span>from</span> typing <span>import</span> <span>Dict</span>, <span>List</span>
+<span>from</span> langchain.schema <span>import</span> Document
+<span>from</span> config.settings <span>import</span> settings
+<span>import</span> json
+
+credentials = Credentials(
+                   url = <span>"https://us-south.ml.cloud.ibm.com"</span>,
+                  )
+client = APIClient(credentials)
+
+
+<span>class</span> <span>ResearchAgent</span>:
+    <span>def</span> <span>__init__</span>(<span>self</span>):
+        <span>"""
+        Initialize the research agent with the IBM WatsonX ModelInference.
+        """</span>
+        <span># Initialize the WatsonX ModelInference</span>
+        <span>print</span>(<span>"Initializing ResearchAgent with IBM WatsonX ModelInference..."</span>)
+        <span>self</span>.model = ModelInference(
+            model_id=<span>"ibm/granite-4-h-small"</span>,
+            credentials=credentials,
+            project_id=<span>"skills-network"</span>,
+            params={
+                <span>"max_tokens"</span>: <span>300</span>,            <span># Adjust based on desired response length</span>
+                <span>"temperature"</span>: <span>0.3</span>,           <span># Controls randomness; lower values make output more deterministic</span>
+            }
+        )
+        <span>print</span>(<span>"ModelInference initialized successfully."</span>)
+
+    <span>def</span> <span>sanitize_response</span>(<span>self, response_text: <span>str</span></span>) -&gt; <span>str</span>:
+        <span>"""
+        Sanitize the LLM's response by stripping unnecessary whitespace.
+        """</span>
+        <span>return</span> response_text.strip()
+
+    <span>def</span> <span>generate_prompt</span>(<span>self, question: <span>str</span>, context: <span>str</span></span>) -&gt; <span>str</span>:
+        <span>"""
+        Generate a structured prompt for the LLM to generate a precise and factual answer.
+        """</span>
+        prompt = <span>f"""
+        You are an AI assistant designed to provide precise and factual answers based on the given context.
+
+        **Instructions:**
+        - Answer the following question using only the provided context.
+        - Be clear, concise, and factual.
+        - Return as much information as you can get from the context.
+
+        **Question:** <span>{question}</span>
+        **Context:**
+        <span>{context}</span>
+
+        **Provide your answer below:**
+        """</span>
+        <span>return</span> prompt
+
+    <span>def</span> <span>generate</span>(<span>self, question: <span>str</span>, documents: <span>List</span>[Document]</span>) -&gt; <span>Dict</span>:
+        <span>"""
+        Generate an initial answer using the provided documents.
+        """</span>
+        <span>print</span>(<span>f"ResearchAgent.generate called with question='<span>{question}</span>' and <span>{<span>len</span>(documents)}</span> documents."</span>)
+
+        <span># Combine the top document contents into one string</span>
+        context = <span>"\n\n"</span>.join([doc.page_content <span>for</span> doc <span>in</span> documents])
+        <span>print</span>(<span>f"Combined context length: <span>{<span>len</span>(context)}</span> characters."</span>)
+
+        <span># Create a prompt for the LLM</span>
+        prompt = <span>self</span>.generate_prompt(question, context)
+        <span>print</span>(<span>"Prompt created for the LLM."</span>)
+
+        <span># Call the LLM to generate the answer</span>
+        <span>try</span>:
+            <span>print</span>(<span>"Sending prompt to the model..."</span>)
+            response = <span>self</span>.model.chat(
+                messages=[
+                    {
+                        <span>"role"</span>: <span>"user"</span>,
+                        <span>"content"</span>: prompt  <span># Ensure content is a string</span>
+                    }
+                ]
+            )
+            <span>print</span>(<span>"LLM response received."</span>)
+        <span>except</span> Exception <span>as</span> e:
+            <span>print</span>(<span>f"Error during model inference: <span>{e}</span>"</span>)
+            <span>raise</span> RuntimeError(<span>"Failed to generate answer due to a model error."</span>) <span>from</span> e
+
+        <span># Extract and process the LLM's response</span>
+        <span>try</span>:
+            llm_response = response[<span>'choices'</span>][<span>0</span>][<span>'message'</span>][<span>'content'</span>].strip()
+            <span>print</span>(<span>f"Raw LLM response:\n<span>{llm_response}</span>"</span>)
+        <span>except</span> (IndexError, KeyError) <span>as</span> e:
+            <span>print</span>(<span>f"Unexpected response structure: <span>{e}</span>"</span>)
+            llm_response = <span>"I cannot answer this question based on the provided documents."</span>
+
+        <span># Sanitize the response</span>
+        draft_answer = <span>self</span>.sanitize_response(llm_response) <span>if</span> llm_response <span>else</span> <span>"I cannot answer this question based on the provided documents."</span>
+
+        <span>print</span>(<span>f"Generated answer: <span>{draft_answer}</span>"</span>)
+
+        <span>return</span> {
+            <span>"draft_answer"</span>: draft_answer,
+            <span>"context_used"</span>: context
+        }
+</code></pre></div></div>
+
+
+</div></details></div>
+
+<p>**<br>Question**</p>
+<p><strong>Answer</strong></p>
+<p>CancelSave</p>
+<p>The <code>ResearchAgent</code> is responsible for <strong>generating an initial draft answer</strong> using retrieved documents. It interacts with <strong>IBM watsonX AI</strong> to synthesize responses based on relevant content. This step is crucial in the RAG pipeline, ensuring that AI-generated answers are grounded in the provided data.</p>
+<h3 id="section-8-heading-63"><strong>Key functions of the research agent</strong></h3>
+<ul>
+<li><p><strong>Context-aware answer generation</strong>: Produces fact-based responses using retrieved documents</p>
+</li>
+<li><p><strong>Structured prompting</strong>: Ensures that the AI model adheres to precise instructions for accurate outputs</p>
+</li>
+<li><p><strong>Response sanitization</strong>: Cleans and formats LLM responses for better readability</p>
+</li>
+</ul>
+<hr>
+<h2 id="section-8-heading-64"><strong>How it works</strong></h2>
+<h3 id="section-8-heading-65"><strong>1. Initializing the model</strong></h3>
+<p>The <code>ResearchAgent</code> is initialized with <strong>IBM watsonX ModelInference</strong>, specifically using the granite model:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code><span>self</span>.model = ModelInference(
+    model_id=<span>"ibm/granite-4-h-small"</span>, 
+    credentials=credentials,
+    project_id=<span>"skills-network"</span>,
+    params={
+        <span>"max_tokens"</span>: <span>300</span>,    <span># Controls response length</span>
+        <span>"temperature"</span>: <span>0.3</span>    <span># Low randomness for consistent answers</span>
+    }
+)
+</code></pre></div></div>
+<ul>
+<li><p>The temperature parameter controls the model's creativity.</p>
+</li>
+<li><p>Max tokens define how long the generated response can be.</p>
+</li>
+</ul>
+<h3 id="section-8-heading-66"><strong>2. Constructing a prompt for the LLM</strong></h3>
+<p>The agent generates a structured prompt to ensure fact-based and context-aware responses:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code><span>def</span> <span>generate_prompt</span>(<span>self, question: <span>str</span>, context: <span>str</span></span>) -&gt; <span>str</span>:
+    prompt = <span>f"""
+    You are an AI assistant designed to provide precise and factual answers based on the given context.
+
+    **Instructions:**
+    - Answer the following question using only the provided context.
+    - Be clear, concise, and factual.
+    - Return as much information as you can get from the context.
+    
+    **Question:** <span>{question}</span>
+    **Context:**
+    <span>{context}</span>
+
+    **Provide your answer below:**
+    """</span>
+    <span>return</span> prompt
+</code></pre></div></div>
+<ul>
+<li><p>The AI must rely solely on the retrieved documents (no hallucinations).</p>
+</li>
+<li><p>It is explicitly instructed to return as much information as possible while staying factual.</p>
+</li>
+</ul>
+<h3 id="section-8-heading-67"><strong>3. Generating a response</strong></h3>
+<p>The agent aggregates relevant document content before sending it to the AI:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>context = <span>"\n\n"</span>.join([doc.page_content <span>for</span> doc <span>in</span> documents])
+prompt = <span>self</span>.generate_prompt(question, context)
+</code></pre></div></div>
+<ul>
+<li><p>Combines multiple document excerpts into a single context block</p>
+</li>
+<li><p>Prepares a query tailored for the WatsonX AI model</p>
+</li>
+</ul>
+<p>The LLM is then queried:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>response = <span>self</span>.model.chat(
+    messages=[
+        {
+            <span>"role"</span>: <span>"user"</span>,
+            <span>"content"</span>: prompt
+        }
+    ]
+)
+</code></pre></div></div>
+<ul>
+<li>The AI model processes the question + context to generate an informed response.</li>
+</ul>
+<h3 id="section-8-heading-68"><strong>4. Extracting and cleaning the LLM response</strong></h3>
+<p>The raw response from the LLM is extracted:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>llm_response = response[<span>'choices'</span>][<span>0</span>][<span>'message'</span>][<span>'content'</span>].strip()
+</code></pre></div></div>
+<ul>
+<li>If the response is unexpected or malformed, the function returns a fallback message:</li>
+</ul>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code><span>if</span> <span>not</span> llm_response:
+    draft_answer = <span>"I cannot answer this question based on the provided documents."</span>
+</code></pre></div></div>
+<p>Finally, the response is sanitized for readability:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code><span>def</span> <span>sanitize_response</span>(<span>self, response_text: <span>str</span></span>) -&gt; <span>str</span>:
+    <span>return</span> response_text.strip()
+</code></pre></div></div>
+<p>The final output includes both:</p>
+<ul>
+<li><p>The generated draft answer</p>
+</li>
+<li><p>The context used for generation</p>
+</li>
+</ul>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code><span>return</span> {
+    <span>"draft_answer"</span>: draft_answer,
+    <span>"context_used"</span>: context
+}
+</code></pre></div></div>
+<h2 id="section-8-heading-69"><strong>Verification agent: ensuring answer accuracy and relevance</strong></h2>
+<p>Click the button below to open <code>verification_agent.py</code>:</p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<p></p>
+<p>Then, click the solution below and copy-paste the code into <code>verification_agent.py</code></p>
+<div><details>
+<summary>Click for the solution</summary><div><div><div><div><div>python</div></div><div></div></div><div><pre><code><span>import</span> json  <span># Import for JSON serialization</span>
+<span>from</span> ibm_watsonx_ai.foundation_models <span>import</span> ModelInference
+<span>from</span> ibm_watsonx_ai <span>import</span> Credentials, APIClient
+<span>from</span> typing <span>import</span> <span>Dict</span>, <span>List</span>
+<span>from</span> langchain.schema <span>import</span> Document
+
+credentials = Credentials(
+                   url = <span>"https://us-south.ml.cloud.ibm.com"</span>,
+                  )
+client = APIClient(credentials)
+
+<span>class</span> <span>VerificationAgent</span>:
+    <span>def</span> <span>__init__</span>(<span>self</span>):
+        <span>"""
+        Initialize the verification agent with the IBM WatsonX ModelInference.
+        """</span>
+        <span># Initialize the WatsonX ModelInference</span>
+        <span>print</span>(<span>"Initializing VerificationAgent with IBM WatsonX ModelInference..."</span>)
+        <span>self</span>.model = ModelInference(
+            model_id=<span>"ibm/granite-4-h-small"</span>,
+            credentials=credentials,
+            project_id=<span>"skills-network"</span>,
+            params={
+                <span>"max_tokens"</span>: <span>200</span>,            <span># Adjust based on desired response length</span>
+                <span>"temperature"</span>: <span>0.0</span>,           <span># Remove randomness for consistency</span>
+            }
+        )
+        <span>print</span>(<span>"ModelInference initialized successfully."</span>)
+
+    <span>def</span> <span>sanitize_response</span>(<span>self, response_text: <span>str</span></span>) -&gt; <span>str</span>:
+        <span>"""
+        Sanitize the LLM's response by stripping unnecessary whitespace.
+        """</span>
+        <span>return</span> response_text.strip()
+
+    <span>def</span> <span>generate_prompt</span>(<span>self, answer: <span>str</span>, context: <span>str</span></span>) -&gt; <span>str</span>:
+        <span>"""
+        Generate a structured prompt for the LLM to verify the answer against the context.
+        """</span>
+        prompt = <span>f"""
+        You are an AI assistant designed to verify the accuracy and relevance of answers based on the provided context.
+
+        **Instructions:**
+        - Verify the following answer against the provided context.
+        - Check for:
+        1. Direct/indirect factual support (YES/NO)
+        2. Unsupported claims (list any if present)
+        3. Contradictions (list any if present)
+        4. Relevance to the question (YES/NO)
+        - Provide additional details or explanations where relevant.
+        - Respond in the exact format specified below without adding any unrelated information.
+
+        **Format:**
+        Supported: YES/NO
+        Unsupported Claims: [item1, item2, ...]
+        Contradictions: [item1, item2, ...]
+        Relevant: YES/NO
+        Additional Details: [Any extra information or explanations]
+
+        **Answer:** <span>{answer}</span>
+        **Context:**
+        <span>{context}</span>
+
+        **Respond ONLY with the above format.**
+        """</span>
+        <span>return</span> prompt
+
+    <span>def</span> <span>parse_verification_response</span>(<span>self, response_text: <span>str</span></span>) -&gt; <span>Dict</span>:
+        <span>"""
+        Parse the LLM's verification response into a structured dictionary.
+        """</span>
+        <span>try</span>:
+            lines = response_text.split(<span>'\n'</span>)
+            verification = {}
+            <span>for</span> line <span>in</span> lines:
+                <span>if</span> <span>':'</span> <span>in</span> line:
+                    key, value = line.split(<span>':'</span>, <span>1</span>)
+                    key = key.strip().capitalize()
+                    value = value.strip()
+                    <span>if</span> key <span>in</span> {<span>"Supported"</span>, <span>"Unsupported claims"</span>, <span>"Contradictions"</span>, <span>"Relevant"</span>, <span>"Additional details"</span>}:
+                        <span>if</span> key <span>in</span> {<span>"Unsupported claims"</span>, <span>"Contradictions"</span>}:
+                            <span># Convert string list to actual list</span>
+                            <span>if</span> value.startswith(<span>'['</span>) <span>and</span> value.endswith(<span>']'</span>):
+                                items = value[<span>1</span>:-<span>1</span>].split(<span>','</span>)
+                                <span># Remove any surrounding quotes and whitespace</span>
+                                items = [item.strip().strip(<span>'"'</span>).strip(<span>"'"</span>) <span>for</span> item <span>in</span> items <span>if</span> item.strip()]
+                                verification[key] = items
+                            <span>else</span>:
+                                verification[key] = []
+                        <span>elif</span> key == <span>"Additional details"</span>:
+                            verification[key] = value
+                        <span>else</span>:
+                            verification[key] = value.upper()
+            <span># Ensure all keys are present</span>
+            <span>for</span> key <span>in</span> [<span>"Supported"</span>, <span>"Unsupported Claims"</span>, <span>"Contradictions"</span>, <span>"Relevant"</span>, <span>"Additional Details"</span>]:
+                <span>if</span> key <span>not</span> <span>in</span> verification:
+                    <span>if</span> key <span>in</span> {<span>"Unsupported Claims"</span>, <span>"Contradictions"</span>}:
+                        verification[key] = []
+                    <span>elif</span> key == <span>"Additional Details"</span>:
+                        verification[key] = <span>""</span>
+                    <span>else</span>:
+                        verification[key] = <span>"NO"</span>
+
+            <span>return</span> verification
+        <span>except</span> Exception <span>as</span> e:
+            <span>print</span>(<span>f"Error parsing verification response: <span>{e}</span>"</span>)
+            <span>return</span> <span>None</span>
+
+    <span>def</span> <span>format_verification_report</span>(<span>self, verification: <span>Dict</span></span>) -&gt; <span>str</span>:
+        <span>"""
+        Format the verification report dictionary into a readable paragraph.
+        """</span>
+        supported = verification.get(<span>"Supported"</span>, <span>"NO"</span>)
+        unsupported_claims = verification.get(<span>"Unsupported Claims"</span>, [])
+        contradictions = verification.get(<span>"Contradictions"</span>, [])
+        relevant = verification.get(<span>"Relevant"</span>, <span>"NO"</span>)
+        additional_details = verification.get(<span>"Additional Details"</span>, <span>""</span>)
+
+        report = <span>f"**Supported:** <span>{supported}</span>\n"</span>
+        <span>if</span> unsupported_claims:
+            report += <span>f"**Unsupported Claims:** <span>{<span>', '</span>.join(unsupported_claims)}</span>\n"</span>
+        <span>else</span>:
+            report += <span>f"**Unsupported Claims:** None\n"</span>
+
+        <span>if</span> contradictions:
+            report += <span>f"**Contradictions:** <span>{<span>', '</span>.join(contradictions)}</span>\n"</span>
+        <span>else</span>:
+            report += <span>f"**Contradictions:** None\n"</span>
+
+        report += <span>f"**Relevant:** <span>{relevant}</span>\n"</span>
+
+        <span>if</span> additional_details:
+            report += <span>f"**Additional Details:** <span>{additional_details}</span>\n"</span>
+        <span>else</span>:
+            report += <span>f"**Additional Details:** None\n"</span>
+
+        <span>return</span> report
+
+    <span>def</span> <span>check</span>(<span>self, answer: <span>str</span>, documents: <span>List</span>[Document]</span>) -&gt; <span>Dict</span>:
+        <span>"""
+        Verify the answer against the provided documents.
+        """</span>
+        <span>print</span>(<span>f"VerificationAgent.check called with answer='<span>{answer}</span>' and <span>{<span>len</span>(documents)}</span> documents."</span>)
+
+        <span># Combine all document contents into one string without truncation</span>
+        context = <span>"\n\n"</span>.join([doc.page_content <span>for</span> doc <span>in</span> documents])
+        <span>print</span>(<span>f"Combined context length: <span>{<span>len</span>(context)}</span> characters."</span>)
+
+        <span># Create a prompt for the LLM to verify the answer</span>
+        prompt = <span>self</span>.generate_prompt(answer, context)
+        <span>print</span>(<span>"Prompt created for the LLM."</span>)
+
+        <span># Call the LLM to generate the verification report</span>
+        <span>try</span>:
+            <span>print</span>(<span>"Sending prompt to the model..."</span>)
+            response = <span>self</span>.model.chat(
+                messages=[
+                    {
+                        <span>"role"</span>: <span>"user"</span>,
+                        <span>"content"</span>: prompt  <span># Ensure content is a string</span>
+                    }
+                ]
+            )
+            <span>print</span>(<span>"LLM response received."</span>)
+        <span>except</span> Exception <span>as</span> e:
+            <span>print</span>(<span>f"Error during model inference: <span>{e}</span>"</span>)
+            <span>raise</span> RuntimeError(<span>"Failed to verify answer due to a model error."</span>) <span>from</span> e
+
+        <span># Extract and process the LLM's response</span>
+        <span>try</span>:
+            llm_response = response[<span>'choices'</span>][<span>0</span>][<span>'message'</span>][<span>'content'</span>].strip()
+            <span>print</span>(<span>f"Raw LLM response:\n<span>{llm_response}</span>"</span>)
+        <span>except</span> (IndexError, KeyError) <span>as</span> e:
+            <span>print</span>(<span>f"Unexpected response structure: <span>{e}</span>"</span>)
+            verification_report = {
+                <span>"Supported"</span>: <span>"NO"</span>,
+                <span>"Unsupported Claims"</span>: [],
+                <span>"Contradictions"</span>: [],
+                <span>"Relevant"</span>: <span>"NO"</span>,
+                <span>"Additional Details"</span>: <span>"Invalid response structure from the model."</span>
+            }
+            verification_report_formatted = <span>self</span>.format_verification_report(verification_report)
+            <span>print</span>(<span>f"Verification report:\n<span>{verification_report_formatted}</span>"</span>)
+            <span>print</span>(<span>f"Context used: <span>{context}</span>"</span>)
+            <span>return</span> {
+                <span>"verification_report"</span>: verification_report_formatted,
+                <span>"context_used"</span>: context
+            }
+
+        <span># Sanitize the response</span>
+        sanitized_response = <span>self</span>.sanitize_response(llm_response) <span>if</span> llm_response <span>else</span> <span>""</span>
+        <span>if</span> <span>not</span> sanitized_response:
+            <span>print</span>(<span>"LLM returned an empty response."</span>)
+            verification_report = {
+                <span>"Supported"</span>: <span>"NO"</span>,
+                <span>"Unsupported Claims"</span>: [],
+                <span>"Contradictions"</span>: [],
+                <span>"Relevant"</span>: <span>"NO"</span>,
+                <span>"Additional Details"</span>: <span>"Empty response from the model."</span>
+            }
+        <span>else</span>:
+            <span># Parse the response into the expected format</span>
+            verification_report = <span>self</span>.parse_verification_response(sanitized_response)
+            <span>if</span> verification_report <span>is</span> <span>None</span>:
+                <span>print</span>(<span>"LLM did not respond with the expected format. Using default verification report."</span>)
+                verification_report = {
+                    <span>"Supported"</span>: <span>"NO"</span>,
+                    <span>"Unsupported Claims"</span>: [],
+                    <span>"Contradictions"</span>: [],
+                    <span>"Relevant"</span>: <span>"NO"</span>,
+                    <span>"Additional Details"</span>: <span>"Failed to parse the model's response."</span>
+                }
+
+        <span># Format the verification report into a paragraph</span>
+        verification_report_formatted = <span>self</span>.format_verification_report(verification_report)
+        <span>print</span>(<span>f"Verification report:\n<span>{verification_report_formatted}</span>"</span>)
+        <span>print</span>(<span>f"Context used: <span>{context}</span>"</span>)
+
+        <span>return</span> {
+            <span>"verification_report"</span>: verification_report_formatted,
+            <span>"context_used"</span>: context
+        }
+</code></pre></div></div>
+
+
+</div></details></div>
+
+<p>The <code>VerificationAgent</code> is responsible for <strong>fact-checking and validating generated answers</strong> using the retrieved documents. This agent ensures that the AI-generated response is:</p>
+<ol>
+<li><p><strong>Supported by factual evidence</strong> from the documents</p>
+</li>
+<li><p><strong>Free from contradictions</strong> or misinformation</p>
+</li>
+<li><p><strong>Relevant to the original question</strong></p>
+</li>
+</ol>
+<p>It interacts with <strong>IBM watsonX AI</strong> to analyze the relationship between the answer and its source documents, producing a structured verification report.</p>
+<hr>
+<h2 id="section-8-heading-70"><strong>How it works</strong></h2>
+<h3 id="section-8-heading-71"><strong>1. Initializing the verification model</strong></h3>
+<p>The <code>VerificationAgent</code> initializes the <strong>IBM watsonX ModelInference</strong> with a predefined configuration:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code><span>self</span>.model = ModelInference(
+    model_id=<span>"ibm/granite-4-h-small"</span>, 
+    credentials=credentials,
+    project_id=<span>"skills-network"</span>,
+    params={
+        <span>"max_tokens"</span>: <span>200</span>,    <span># Controls response length</span>
+        <span>"temperature"</span>: <span>0.0</span>    <span># Removes randomness for consistency</span>
+    }
+)
+</code></pre></div></div>
+<ul>
+<li><p>A low temperature (0.0) ensures that responses remain consistent and deterministic.</p>
+</li>
+<li><p>The model is specifically tuned for verification and validation tasks.</p>
+</li>
+</ul>
+<h3 id="section-8-heading-72"><strong>2. Constructing a verification prompt</strong></h3>
+<p>To ensure structured validation, the agent formulates a prompt that asks the model to:</p>
+<ul>
+<li><p>Confirm factual support for the generated answer</p>
+</li>
+<li><p>List unsupported claims or contradictions if found</p>
+</li>
+<li><p>Determine whether the answer is relevant to the question</p>
+</li>
+</ul>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code><span>def</span> <span>generate_prompt</span>(<span>self, answer: <span>str</span>, context: <span>str</span></span>) -&gt; <span>str</span>:
+    prompt = <span>f"""
+    You are an AI assistant designed to verify the accuracy and relevance of answers based on the provided context.
+
+    **Instructions:**
+    - Verify the following answer against the provided context.
+    - Check for:
+      1. Direct/indirect factual support (YES/NO)
+      2. Unsupported claims (list any if present)
+      3. Contradictions (list any if present)
+      4. Relevance to the question (YES/NO)
+    - Provide additional details where relevant.
+    - Respond in the exact format below.
+
+    **Format:**
+    Supported: YES/NO
+    Unsupported Claims: [item1, item2, ...]
+    Contradictions: [item1, item2, ...]
+    Relevant: YES/NO
+    Additional Details: [Any extra information]
+
+    **Answer:** <span>{answer}</span>
+    **Context:**
+    <span>{context}</span>
+
+    **Respond ONLY with the above format.**
+    """</span>
+    <span>return</span> prompt
+</code></pre></div></div>
+<ul>
+<li><p>This ensures that the AI model follows a structured output format for easy parsing.</p>
+</li>
+<li><p>The AI must strictly adhere to the given labels (YES/NO, lists, or additional explanations).</p>
+</li>
+</ul>
+<h3 id="section-8-heading-73"><strong>3. Executing the verification check</strong></h3>
+<p>Once the prompt is generated, the agent combines retrieved document content and queries the AI model:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>context = <span>"\n\n"</span>.join([doc.page_content <span>for</span> doc <span>in</span> documents])
+prompt = <span>self</span>.generate_prompt(answer, context)
+</code></pre></div></div>
+<p>Then, the LLM is called to analyze the context and verify the answer:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>response = <span>self</span>.model.chat(
+    messages=[
+        {
+            <span>"role"</span>: <span>"user"</span>,
+            <span>"content"</span>: prompt
+        }
+    ]
+)
+</code></pre></div></div>
+<ul>
+<li><p>The AI model checks whether the answer is properly supported by the given documents</p>
+</li>
+<li><p>If the API call fails, the system defaults to "NO" for support and relevance to prevent false positives</p>
+</li>
+</ul>
+<h3 id="section-8-heading-74"><strong>4. Parsing the AI response</strong></h3>
+<p>Once the AI generates a verification report, it is parsed into a structured dictionary:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code><span>def</span> <span>parse_verification_response</span>(<span>self, response_text: <span>str</span></span>) -&gt; <span>Dict</span>:
+    lines = response_text.split(<span>'\n'</span>)
+    verification = {}
+    <span>for</span> line <span>in</span> lines:
+        <span>if</span> <span>':'</span> <span>in</span> line:
+            key, value = line.split(<span>':'</span>, <span>1</span>)
+            key = key.strip().capitalize()
+            value = value.strip()
+            <span>if</span> key <span>in</span> {<span>"Supported"</span>, <span>"Unsupported claims"</span>, <span>"Contradictions"</span>, <span>"Relevant"</span>, <span>"Additional details"</span>}:
+                <span>if</span> key <span>in</span> {<span>"Unsupported claims"</span>, <span>"Contradictions"</span>}:
+                    <span>if</span> value.startswith(<span>'['</span>) <span>and</span> value.endswith(<span>']'</span>):
+                        items = value[<span>1</span>:-<span>1</span>].split(<span>','</span>)
+                        items = [item.strip().strip(<span>'"'</span>).strip(<span>"'"</span>) <span>for</span> item <span>in</span> items <span>if</span> item.strip()]
+                        verification[key] = items
+                    <span>else</span>:
+                        verification[key] = []
+                <span>elif</span> key == <span>"Additional details"</span>:
+                    verification[key] = value
+                <span>else</span>:
+                    verification[key] = value.upper()
+</code></pre></div></div>
+<ul>
+<li><p>This function extracts structured information from the AI's raw response.</p>
+</li>
+<li><p>Lists unsupported claims and contradictions separately for clarity.</p>
+</li>
+<li><p>Defaults to "NO" if a field is missing or not formatted correctly.</p>
+</li>
+</ul>
+<h3 id="section-8-heading-75"><strong>5. Formatting the verification report</strong></h3>
+<p>The parsed verification response is then formatted into a readable report:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code><span>def</span> <span>format_verification_report</span>(<span>self, verification: <span>Dict</span></span>) -&gt; <span>str</span>:
+    supported = verification.get(<span>"Supported"</span>, <span>"NO"</span>)
+    unsupported_claims = verification.get(<span>"Unsupported Claims"</span>, [])
+    contradictions = verification.get(<span>"Contradictions"</span>, [])
+    relevant = verification.get(<span>"Relevant"</span>, <span>"NO"</span>)
+    additional_details = verification.get(<span>"Additional Details"</span>, <span>""</span>)
+
+    report = <span>f"**Supported:** <span>{supported}</span>\n"</span>
+    <span>if</span> unsupported_claims:
+        report += <span>f"**Unsupported Claims:** <span>{<span>', '</span>.join(unsupported_claims)}</span>\n"</span>
+    <span>else</span>:
+        report += <span>f"**Unsupported Claims:** None\n"</span>
+
+    <span>if</span> contradictions:
+        report += <span>f"**Contradictions:** <span>{<span>', '</span>.join(contradictions)}</span>\n"</span>
+    <span>else</span>:
+        report += <span>f"**Contradictions:** None\n"</span>
+
+    report += <span>f"**Relevant:** <span>{relevant}</span>\n"</span>
+
+    <span>if</span> additional_details:
+        report += <span>f"**Additional Details:** <span>{additional_details}</span>\n"</span>
+    <span>else</span>:
+        report += <span>f"**Additional Details:** None\n"</span>
+
+    <span>return</span> report
+</code></pre></div></div>
+<ul>
+<li><p>The verification results are formatted for easy interpretation.</p>
+</li>
+<li><p>If no unsupported claims or contradictions are found, "None" is displayed.</p>
+</li>
+</ul>
+</div></section>
+<section id="section-9"><h1>Hybrid retriever: combining BM25 and vector search for optimal document retrieval</h1><div>
+
+<p>The <code>RetrieverBuilder</code> class implements a <strong>hybrid retrieval system</strong> by combining:</p>
+<ol>
+<li><p><strong>BM25 (Lexical Search)</strong>: Traditional keyword-based retrieval</p>
+</li>
+<li><p><strong>Vector Search (Embedding-based)</strong>: Semantic retrieval using embeddings</p>
+</li>
+</ol>
+<p>This combination enhances the accuracy of RAG by leveraging the strengths of both approaches.</p>
+<h3 id="section-9-heading-76"><strong>Why use a hybrid retriever?</strong></h3>
+<ul>
+<li><p><strong>Improves recall</strong>: Captures both exact keyword matches and semantically similar content</p>
+</li>
+<li><p><strong>Balances precision &amp; relevance</strong>: BM25 retrieves highly precise keyword matches, while vector retrieval finds related concepts</p>
+</li>
+<li><p><strong>Handles misspellings &amp; variations</strong>: Vector embeddings allow for <strong>fuzzy matching</strong> beyond exact keyword searches</p>
+</li>
+<li><p><strong>Optimized for multi-agent systems</strong>: Ensures robust document retrieval before passing data to AI agents</p>
+</li>
+</ul>
+<h3 id="section-9-heading-77"><strong>Why is this is essential for RAG?</strong></h3>
+<ul>
+<li><p>Ensures high-quality document retrieval for multi-agent research workflows</p>
+</li>
+<li><p>Improves AI response accuracy by providing both keyword-based and semantic matches</p>
+</li>
+<li><p>Enhances retrieval diversity, ensuring that no relevant document is overlooked</p>
+</li>
+</ul>
+<p>With hybrid retrieval, the system achieves a balance between precision and recall, ensuring that AI-generated responses are grounded in the most relevant information.</p>
+<hr>
+<h2 id="section-9-heading-78"><strong>How the hybrid retriever works</strong></h2>
+<p>Click the button below to open <code>builder.py</code>:</p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<p></p>
+<p>Then, click the solution below and copy-paste the code into <code>builder.py</code></p>
+<div><details>
+<summary>Click for the solution</summary><div><div><div><div><div>python</div></div><div></div></div><div><pre><code><span>from</span> langchain_community.vectorstores <span>import</span> Chroma
+<span>from</span> langchain_openai <span>import</span> OpenAIEmbeddings
+<span>from</span> ibm_watsonx_ai.metanames <span>import</span> EmbedTextParamsMetaNames
+<span>from</span> langchain_ibm <span>import</span> WatsonxEmbeddings
+<span>from</span> langchain_community.retrievers <span>import</span> BM25Retriever
+<span>from</span> langchain.retrievers <span>import</span> EnsembleRetriever
+<span>from</span> config.settings <span>import</span> settings
+<span>import</span> logging
+
+logger = logging.getLogger(__name__)
+
+<span>class</span> <span>RetrieverBuilder</span>:
+    <span>def</span> <span>__init__</span>(<span>self</span>):
+        <span>"""Initialize the retriever builder with embeddings."""</span>
+        embed_params = {
+            EmbedTextParamsMetaNames.TRUNCATE_INPUT_TOKENS: <span>3</span>,
+            EmbedTextParamsMetaNames.RETURN_OPTIONS: {<span>"input_text"</span>: <span>True</span>},
+        }
+
+        watsonx_embedding = WatsonxEmbeddings(
+            model_id=<span>"ibm/granite-embedding-278m-multilingual"</span>,
+            url=<span>"https://us-south.ml.cloud.ibm.com"</span>,
+            project_id=<span>"skills-network"</span>,
+            params=embed_params
+        )
+        <span>self</span>.embeddings = watsonx_embedding
+
+    <span>def</span> <span>build_hybrid_retriever</span>(<span>self, docs</span>):
+        <span>"""Build a hybrid retriever using BM25 and vector-based retrieval."""</span>
+        <span>try</span>:
+            <span># Create Chroma vector store</span>
+            vector_store = Chroma.from_documents(
+                documents=docs,
+                embedding=<span>self</span>.embeddings,
+                persist_directory=settings.CHROMA_DB_PATH
+            )
+            logger.info(<span>"Vector store created successfully."</span>)
+
+            <span># Create BM25 retriever</span>
+            bm25 = BM25Retriever.from_documents(docs)
+            logger.info(<span>"BM25 retriever created successfully."</span>)
+
+            <span># Create vector-based retriever</span>
+            vector_retriever = vector_store.as_retriever(search_kwargs={<span>"k"</span>: settings.VECTOR_SEARCH_K})
+            logger.info(<span>"Vector retriever created successfully."</span>)
+
+            <span># Combine retrievers into a hybrid retriever</span>
+            hybrid_retriever = EnsembleRetriever(
+                retrievers=[bm25, vector_retriever],
+                weights=settings.HYBRID_RETRIEVER_WEIGHTS
+            )
+            logger.info(<span>"Hybrid retriever created successfully."</span>)
+            <span>return</span> hybrid_retriever
+        <span>except</span> Exception <span>as</span> e:
+            logger.error(<span>f"Failed to build hybrid retriever: <span>{e}</span>"</span>)
+            <span>raise</span>
+</code></pre></div></div>
+
+
+</div></details></div>
+
+<h3 id="section-9-heading-79"><strong>1. Initializing watsonX embeddings</strong></h3>
+<p>The retriever initializes <strong>IBM watsonX embeddings</strong> to enable <strong>semantic vector retrieval</strong>:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>embed_params = {
+    EmbedTextParamsMetaNames.TRUNCATE_INPUT_TOKENS: <span>3</span>,
+    EmbedTextParamsMetaNames.RETURN_OPTIONS: {<span>"input_text"</span>: <span>True</span>},
+}
+
+watsonx_embedding = WatsonxEmbeddings(
+    model_id=<span>"ibm/granite-embedding-278m-multilingual"</span>,
+    url=<span>"https://us-south.ml.cloud.ibm.com"</span>,
+    project_id=<span>"skills-network"</span>,
+    params=embed_params
+)
+<span>self</span>.embeddings = watsonx_embedding
+</code></pre></div></div>
+<ul>
+<li><p>watsonX converts documents into dense vector embeddings.</p>
+</li>
+<li><p>These embeddings are later used for semantic similarity search.</p>
+</li>
+</ul>
+<h3 id="section-9-heading-80"><strong>2. Building the hybrid retriever</strong></h3>
+<p>The <code>build_hybrid_retriever()</code> method constructs a dual-mode retriever using BM25 and vector-based retrieval.</p>
+<h4 id="section-9-heading-81">Step 1: Creating a vector store with ChromaDB</h4>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>vector_store = Chroma.from_documents(
+    documents=docs,
+    embedding=<span>self</span>.embeddings,
+    persist_directory=settings.CHROMA_DB_PATH
+)
+</code></pre></div></div>
+<ul>
+<li><p>Stores document embeddings using ChromaDB</p>
+</li>
+<li><p>Enables fast vector-based similarity search</p>
+</li>
+</ul>
+<h4 id="section-9-heading-82">Step 2: Initializing BM25 retriever</h4>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>bm25 = BM25Retriever.from_documents(docs)
+</code></pre></div></div>
+<ul>
+<li><p>Uses term frequency-inverse document frequency (TF-IDF) scoring</p>
+</li>
+<li><p>Ranks documents based on keyword relevance</p>
+</li>
+</ul>
+<h4 id="section-9-heading-83">Step 3: Creating the vector retriever</h4>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>vector_retriever = vector_store.as_retriever(search_kwargs={<span>"k"</span>: settings.VECTOR_SEARCH_K})
+</code></pre></div></div>
+<ul>
+<li><p>Retrieves documents based on vector similarity</p>
+</li>
+<li><p>Returns top-k most relevant results</p>
+</li>
+</ul>
+<h4 id="section-9-heading-84">Step 4: Combining both retrievers</h4>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>hybrid_retriever = EnsembleRetriever(
+    retrievers=[bm25, vector_retriever],
+    weights=settings.HYBRID_RETRIEVER_WEIGHTS
+)
+</code></pre></div></div>
+<ul>
+<li><p>Merges BM25 and vector retrieval results into a single ranked list</p>
+</li>
+<li><p>Uses HYBRID_RETRIEVER_WEIGHTS to adjust the importance of lexical vs. vector search</p>
+</li>
+</ul>
+</div></section>
+<section id="section-10"><h1>Defining the main logic of the application</h1><div>
+
+<p>In this step, we will define the main logic of the application in <code>app.py</code>, which integrates all the components of the MAS. To get started, click the button below to open <code>app.py</code>.</p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<p></p>
+<p>Then, click the solution below and copy-paste the code into <code>app.py</code></p>
+<div><details>
+<summary>Click for the solution</summary><div><div><div><div><div>python</div></div><div></div></div><div><pre><code><span>import</span> gradio <span>as</span> gr
+<span>import</span> hashlib
+<span>from</span> typing <span>import</span> <span>List</span>, <span>Dict</span>
+<span>import</span> os
+
+<span>from</span> document_processor.file_handler <span>import</span> DocumentProcessor
+<span>from</span> retriever.builder <span>import</span> RetrieverBuilder
+<span>from</span> agents.workflow <span>import</span> AgentWorkflow
+<span>from</span> config <span>import</span> constants, settings
+<span>from</span> utils.logging <span>import</span> logger
+
+<span># 1) Define some example data</span>
+<span>#    (i.e., question + paths to documents relevant to that question).</span>
+EXAMPLES = {
+    <span>"Google 2024 Environmental Report"</span>: {
+        <span>"question"</span>: <span>"Retrieve the data center PUE efficiency values in Singapore 2nd facility in 2019 and 2022. Also retrieve regional average CFE in Asia pacific in 2023"</span>,
+        <span>"file_paths"</span>: [<span>"examples/google-2024-environmental-report.pdf"</span>]
+    },
+    <span>"DeepSeek-R1 Technical Report"</span>: {
+        <span>"question"</span>: <span>"Summarize DeepSeek-R1 model's performance evaluation on all coding tasks against OpenAI o1-mini model"</span>,
+        <span>"file_paths"</span>: [<span>"examples/DeepSeek Technical Report.pdf"</span>]
+    }
+}
+
+<span>def</span> <span>main</span>():
+    processor = DocumentProcessor()
+    retriever_builder = RetrieverBuilder()
+    workflow = AgentWorkflow()
+
+    <span># Define custom CSS for styling</span>
+    css = <span>"""
+    .title {
+        font-size: 1.5em !important;
+        text-align: center !important;
+        color: #FFD700;
+    }
+
+    .subtitle {
+        font-size: 1em !important;
+        text-align: center !important;
+        color: #FFD700;
+    }
+
+    .text {
+        text-align: center;
+    }
+    """</span>
+
+    js = <span>"""
+    function createGradioAnimation() {
+        var container = document.createElement('div');
+        container.id = 'gradio-animation';
+        container.style.fontSize = '2em';
+        container.style.fontWeight = 'bold';
+        container.style.textAlign = 'center';
+        container.style.marginBottom = '20px';
+        container.style.color = '#eba93f';
+
+        var text = 'Welcome to DocChat 🐥!';
+        for (var i = 0; i &lt; text.length; i++) {
+            (function(i){
+                setTimeout(function(){
+                    var letter = document.createElement('span');
+                    letter.style.opacity = '0';
+                    letter.style.transition = 'opacity 0.1s';
+                    letter.innerText = text[i];
+
+                    container.appendChild(letter);
+
+                    setTimeout(function() {
+                        letter.style.opacity = '0.9';
+                    }, 50);
+                }, i * 250);
+            })(i);
+        }
+
+        var gradioContainer = document.querySelector('.gradio-container');
+        gradioContainer.insertBefore(container, gradioContainer.firstChild);
+
+        return 'Animation created';
+    }
+    """</span>
+
+    <span>with</span> gr.Blocks(theme=gr.themes.Citrus(), title=<span>"DocChat 🐥"</span>, css=css, js=js) <span>as</span> demo:
+        gr.Markdown(<span>"## DocChat: powered by Docling 🐥 and LangGraph"</span>, elem_classes=<span>"subtitle"</span>)
+        gr.Markdown(<span>"# How it works ✨:"</span>, elem_classes=<span>"title"</span>)
+        gr.Markdown(<span>"📤 Upload your document(s), enter your query then press Submit 📝"</span>, elem_classes=<span>"text"</span>)
+        gr.Markdown(<span>"Or you can select one of the examples from the drop-down menu, select Load Example then press Submit 📝"</span>, elem_classes=<span>"text"</span>)
+        gr.Markdown(<span>"⚠️ **Note:** DocChat only accepts documents in these formats: '.pdf', '.docx', '.txt', '.md'"</span>, elem_classes=<span>"text"</span>)
+
+        <span># 2) Maintain the session state for retrieving doc changes</span>
+        session_state = gr.State({
+            <span>"file_hashes"</span>: <span>frozenset</span>(),
+            <span>"retriever"</span>: <span>None</span>
+        })
+
+        <span># 3) Layout</span>
+        <span>with</span> gr.Row():
+            <span>with</span> gr.Column():
+                <span># Section for Examples</span>
+                gr.Markdown(<span>"### Example 📂"</span>)
+                example_dropdown = gr.Dropdown(
+                    label=<span>"Select an Example 🐥"</span>,
+                    choices=<span>list</span>(EXAMPLES.keys()),
+                    value=<span>None</span>,  <span># initially unselected</span>
+                )
+                load_example_btn = gr.Button(<span>"Load Example 🛠️"</span>)
+
+                <span># Standard input components</span>
+                files = gr.Files(label=<span>"📄 Upload Documents"</span>, file_types=constants.ALLOWED_TYPES)
+                question = gr.Textbox(label=<span>"❓ Question"</span>, lines=<span>3</span>)
+
+                submit_btn = gr.Button(<span>"Submit 🚀"</span>)
+
+            <span>with</span> gr.Column():
+                answer_output = gr.Textbox(label=<span>"🐥 Answer"</span>, interactive=<span>False</span>)
+                verification_output = gr.Textbox(label=<span>"✅ Verification Report"</span>)
+
+        <span># 4) Helper function to load example into the UI</span>
+        <span>def</span> <span>load_example</span>(<span>example_key: <span>str</span></span>):
+            <span>"""
+            Given a key like 'Example 1',
+            read the relevant docs from disk and return
+            them as file-like objects, plus the example question.
+            """</span>
+            <span>if</span> <span>not</span> example_key <span>or</span> example_key <span>not</span> <span>in</span> EXAMPLES:
+                <span>return</span> [], <span>""</span>  <span># blank if not found</span>
+
+            ex_data = EXAMPLES[example_key]
+            question = ex_data[<span>"question"</span>]
+            file_paths = ex_data[<span>"file_paths"</span>]
+
+            <span># Prepare the file list to return. We read them from disk to</span>
+            <span># give Gradio something it can handle as "uploaded" files.</span>
+            loaded_files = []
+            <span>for</span> path <span>in</span> file_paths:
+                <span>if</span> os.path.exists(path):
+                    <span># Gradio can accept a path directly, or a file-like object</span>
+                    loaded_files.append(path)
+                <span>else</span>:
+                    logger.warning(<span>f"File not found: <span>{path}</span>"</span>)
+
+            <span># The function can return lists matching the outputs we define below</span>
+            <span>return</span> loaded_files, question
+
+        load_example_btn.click(
+            fn=load_example,
+            inputs=[example_dropdown],
+            outputs=[files, question]
+        )
+
+        <span># 5) Standard flow for question submission</span>
+        <span>def</span> <span>process_question</span>(<span>question_text: <span>str</span>, uploaded_files: <span>List</span>, state: <span>Dict</span></span>):
+            <span>"""Handle questions with document caching."""</span>
+            <span>try</span>:
+                <span>if</span> <span>not</span> question_text.strip():
+                    <span>raise</span> ValueError(<span>"❌ Question cannot be empty"</span>)
+                <span>if</span> <span>not</span> uploaded_files:
+                    <span>raise</span> ValueError(<span>"❌ No documents uploaded"</span>)
+
+                current_hashes = _get_file_hashes(uploaded_files)
+
+                <span>if</span> state[<span>"retriever"</span>] <span>is</span> <span>None</span> <span>or</span> current_hashes != state[<span>"file_hashes"</span>]:
+                    logger.info(<span>"Processing new/changed documents..."</span>)
+                    chunks = processor.process(uploaded_files)
+                    retriever = retriever_builder.build_hybrid_retriever(chunks)
+
+                    state.update({
+                        <span>"file_hashes"</span>: current_hashes,
+                        <span>"retriever"</span>: retriever
+                    })
+
+                result = workflow.full_pipeline(
+                    question=question_text,
+                    retriever=state[<span>"retriever"</span>]
+                )
+
+                <span>return</span> result[<span>"draft_answer"</span>], result[<span>"verification_report"</span>], state
+
+            <span>except</span> Exception <span>as</span> e:
+                logger.error(<span>f"Processing error: <span>{<span>str</span>(e)}</span>"</span>)
+                <span>return</span> <span>f"❌ Error: <span>{<span>str</span>(e)}</span>"</span>, <span>""</span>, state
+
+        submit_btn.click(
+            fn=process_question,
+            inputs=[question, files, session_state],
+            outputs=[answer_output, verification_output, session_state]
+        )
+
+    demo.launch(server_name=<span>"127.0.0.1"</span>, server_port=<span>5000</span>, share=<span>True</span>)
+
+<span>def</span> <span>_get_file_hashes</span>(<span>uploaded_files: <span>List</span></span>) -&gt; <span>frozenset</span>:
+    <span>"""Generate SHA-256 hashes for uploaded files."""</span>
+    hashes = <span>set</span>()
+    <span>for</span> file <span>in</span> uploaded_files:
+        <span>with</span> <span>open</span>(file.name, <span>"rb"</span>) <span>as</span> f:
+            hashes.add(hashlib.sha256(f.read()).hexdigest())
+    <span>return</span> <span>frozenset</span>(hashes)
+
+<span>if</span> __name__ == <span>"__main__"</span>:
+    main()
+</code></pre></div></div>
+
+
+</div></details></div>
+
+<p>In this section, we will break down the <code>app.py</code> file to understand its components and how it connects the DocChat backend to a user-friendly Gradio interface. This file allows users to interact with the DocChat system by uploading document(s), then having a Q&amp;A session about the document(s).</p>
+<hr>
+<h2 id="section-10-heading-85">Why use Gradio?</h2>
+<p>Gradio is a powerful Python library for building web-based interfaces for machine learning and AI models. While we provide a simple Gradio-based interface to start with, customizing the interface further is beyond the scope of this project. You are welcome to explore more advanced Gradio features to enhance the user experience.</p>
+<hr>
+<h2 id="section-10-heading-86"><strong>DocChat application: Bringing RAG-based question answering to life</strong></h2>
+<p>The <code>app.py</code> script serves as the <strong>main entry point</strong> for <strong>DocChat</strong>, a <strong>multi-agent RAG (retrieval-augmented generation) system</strong> powered by <strong>Gradio</strong>, <strong>LangGraph</strong>, and <strong>IBM watsonX AI</strong>. It provides a <strong>user-friendly interface</strong> for uploading documents, submitting queries, and retrieving AI-generated answers along with verification reports.</p>
+<hr>
+<h2 id="section-10-heading-87"><strong>How the application works</strong></h2>
+<p>The app follows a structured workflow:</p>
+<ol>
+<li><p><strong>Users upload documents</strong> or select a <strong>predefined example</strong>.</p>
+</li>
+<li><p><strong>The hybrid retriever</strong> extracts relevant document chunks.</p>
+</li>
+<li><p><strong>The multi-agent system (LangGraph) processes the query</strong>.</p>
+</li>
+<li><p><strong>The AI generates an answer &amp; a verification report</strong>.</p>
+</li>
+<li><p><strong>The response is displayed in the Gradio interface</strong>.</p>
+</li>
+</ol>
+<hr>
+<h2 id="section-10-heading-88"><strong>Key components in</strong> <code>app.py</code></h2>
+<h3 id="section-10-heading-89"><strong>1. Predefined example data</strong></h3>
+<p>The application provides <strong>example questions and documents</strong> for demonstration:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>EXAMPLES = {
+    <span>"Google 2024 Environmental Report"</span>: {
+        <span>"question"</span>: <span>"Retrieve the data center PUE efficiency values in Singapore..."</span>,
+        <span>"file_paths"</span>: [<span>"examples/google-2024-environmental-report.pdf"</span>]  
+    },
+    <span>"DeepSeek-R1 Technical Report"</span>: {
+        <span>"question"</span>: <span>"Summarize DeepSeek-R1 model's performance..."</span>,
+        <span>"file_paths"</span>: [<span>"examples/DeepSeek Technical Report.pdf"</span>]
+    }
+}
+</code></pre></div></div>
+<ul>
+<li>Users can load these examples instead of manually uploading documents.</li>
+</ul>
+<h3 id="section-10-heading-90"><strong>2. Initializing core components</strong></h3>
+<p>The script initializes the three core components responsible for document processing, retrieval, and query handling:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>processor = DocumentProcessor()
+retriever_builder = RetrieverBuilder()
+workflow = AgentWorkflow()
+</code></pre></div></div>
+<ul>
+<li><p>DocumentProcessor: Extracts structured content from uploaded files</p>
+</li>
+<li><p>RetrieverBuilder: Constructs a hybrid retrieval system (BM25 + Vector Search)</p>
+</li>
+<li><p>AgentWorkflow: Orchestrates the multi-agent processing pipeline using LangGraph</p>
+</li>
+</ul>
+<h3 id="section-10-heading-91"><strong>3. Creating the Gradio interface</strong></h3>
+<p>The app is built using Gradio Blocks, which provides a clean, interactive UI:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code><span>with</span> gr.Blocks(theme=gr.themes.Citrus(), title=<span>"DocChat 🐥"</span>, css=css, js=js) <span>as</span> demo:
+    gr.Markdown(<span>"## DocChat: powered by Docling 🐥 and LangGraph"</span>, elem_classes=<span>"subtitle"</span>)
+    gr.Markdown(<span>"📤 Upload your document(s), enter your query then press Submit 📝"</span>, elem_classes=<span>"text"</span>)
+</code></pre></div></div>
+<ul>
+<li><p>Uses Markdown descriptions to guide users</p>
+</li>
+<li><p>Implements custom CSS &amp; JavaScript for enhanced styling</p>
+</li>
+</ul>
+<h3 id="section-10-heading-92">UI elements</h3>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>gr.Files()</td>
+<td>Allows users to upload documents</td>
+</tr>
+<tr>
+<td>gr.Textbox()</td>
+<td>Accepts user queries</td>
+</tr>
+<tr>
+<td>gr.Button("Submit 🚀")</td>
+<td>Processes the request and retrieves results</td>
+</tr>
+<tr>
+<td>gr.Dropdown()</td>
+<td>Lets users select predefined example questions</td>
+</tr>
+<tr>
+<td>gr.Button("Load Example 🛠️")</td>
+<td>Loads the selected example into the UI</td>
+</tr>
+<tr>
+<td>gr.Textbox(interactive=False)</td>
+<td>Displays the AI-generated answer and verification report</td>
+</tr>
+<tr>
+<td>gr.Markdown()</td>
+<td>Provides instructions and UI labels</td>
+</tr>
+</tbody></table>
+<h3 id="section-10-heading-93"><strong>4. Managing document caching &amp; retrieval</strong></h3>
+<p>To avoid reprocessing unchanged documents, the app maintains a session state:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>session_state = gr.State({
+    <span>"file_hashes"</span>: <span>frozenset</span>(),
+    <span>"retriever"</span>: <span>None</span>
+})
+</code></pre></div></div>
+<ul>
+<li>When users submit a query, the system checks if the uploaded documents have changed:</li>
+</ul>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>current_hashes = _get_file_hashes(uploaded_files)
+
+<span>if</span> state[<span>"retriever"</span>] <span>is</span> <span>None</span> <span>or</span> current_hashes != state[<span>"file_hashes"</span>]:
+    logger.info(<span>"Processing new/changed documents..."</span>)
+    chunks = processor.process(uploaded_files)
+    retriever = retriever_builder.build_hybrid_retriever(chunks)
+
+    state.update({
+        <span>"file_hashes"</span>: current_hashes,
+        <span>"retriever"</span>: retriever
+    })
+</code></pre></div></div>
+<ul>
+<li><p>If documents have not changed, the existing retriever will be reused.</p>
+</li>
+<li><p>If documents have changed, the system reprocesses them and updates the retriever.</p>
+</li>
+</ul>
+<h3 id="section-10-heading-94"><strong>5. Processing queries with the multi-agent workflow</strong></h3>
+<p>Once the retriever is ready, the LangGraph-based agent system processes the query:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>result = workflow.full_pipeline(
+    question=question_text,
+    retriever=state[<span>"retriever"</span>]
+)
+</code></pre></div></div>
+<ul>
+<li><p>The relevance checker determines if the question can be answered.</p>
+</li>
+<li><p>The research agent generates a response using retrieved documents.</p>
+</li>
+<li><p>The verification agent validates the response and flags inconsistencies.</p>
+</li>
+</ul>
+<p>Finally, the AI-generated answer and verification report are displayed in the UI.</p>
+<h3 id="section-10-heading-95"><strong>6. File hashing for efficient processing</strong></h3>
+<p>To prevent redundant processing, file contents are hashed using SHA-256:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code><span>def</span> <span>_get_file_hashes</span>(<span>uploaded_files: <span>List</span></span>) -&gt; <span>frozenset</span>:
+    <span>"""Generate SHA-256 hashes for uploaded files."""</span>
+    hashes = <span>set</span>()
+    <span>for</span> file <span>in</span> uploaded_files:
+        <span>with</span> <span>open</span>(file.name, <span>"rb"</span>) <span>as</span> f:
+            hashes.add(hashlib.sha256(f.read()).hexdigest())
+    <span>return</span> <span>frozenset</span>(hashes)
+</code></pre></div></div>
+<ul>
+<li>This ensures that the same document is not processed multiple times unnecessarily.</li>
+</ul>
+<h3 id="section-10-heading-96"><strong>7. Launching the application</strong></h3>
+<p>The Gradio app is deployed locally:</p>
+<div><div><div><div>python</div></div><div></div></div><div><pre><code>demo.launch(server_name=<span>"127.0.0.1"</span>, server_port=<span>5000</span>, share=<span>True</span>)
+</code></pre></div></div>
+<ul>
+<li><p>Runs on localhost (127.0.0.1) at port 5000.</p>
+</li>
+<li><p>The <code>share=True</code> flag allows external users to test the application.</p>
+</li>
+</ul>
+<hr>
+<p>Congratulations on completing the implementation of app.py! You've now built a functional interface for the DocChat app, enabling users to chat with uploaded document(s) through a seamless and user-friendly Gradio interface. In the next step, we will launch the application and test it out!</p>
+</div></section>
+<section id="section-11"><h1>Launching the application</h1><div>
+
+<h2 id="section-11-heading-97">Step 1: Set up the files</h2>
+<p>Run the following command to pull the complete code of the application.</p>
+<div><div><div><div>bash</div></div><div></div></div><div><pre><code><span>cd</span> /home/project/docchat
+git reset --hard
+git checkout 2-final
+git pull
+</code></pre></div></div>
+<h2 id="section-11-heading-98">Step 2: Run the Gradio app in the terminal</h2>
+<p>Run the Gradio app with the command below. It activates the virtual environment first, so <code>(venv)</code> appears at the start of the terminal prompt.</p>
+<div><div><div><div>bash</div></div><div></div></div><div><pre><code><span>cd</span> /home/project/docchat &amp;&amp; <span>source</span> venv/bin/activate
+python app.py
+</code></pre></div></div>
+<p><strong>Note:</strong> After it runs successfully, you will see a message similar to the following example in the terminal:</p>
+<p><img src="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/_-rr6V1D7g7GzUG9mtsYhQ/build-success.png" alt="Alt text"></p>
+<h2 id="section-11-heading-99">Step 3: Congrats! You can now launch the web application</h2>
+<p>Since the web application is hosted locally on port 5000, click the following button to view the application you've developed.</p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<p></p>
+<blockquote>
+<p><strong>Note</strong>: If this "Web Application" button does not work, open the <strong>Skills Network Toolbox</strong> (the icon at the bottom of the left bar), select <strong>Other</strong>, then <strong>Launch Application</strong>. Enter port <code>5000</code> and click <strong>Your Application</strong>, as in the pictures below. Do not enter port <code>8888</code>: that port belongs to the lab environment, and opening it shows <code>Forbidden</code>. If the app tab shows <code>Error occurred while trying to proxy</code>, <code>app.py</code> is not running on port 5000: check the terminal, then refresh the tab.</p>
+</blockquote>
+<p><img src="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/VWQoyCBypQovF8uDAEhO4A/launching-2a.png" alt="Alt text" width="25%" height="50%"> <img src="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/M_qlm1leiQcP5awz62NZ6w/launching-2.png" alt="Alt text" width="50%" height="50%"></p>
+<p>Once you launch your application. A window opens, and you should be able to see the application view similar to the following example:</p>
+<p><img src="https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/zSuj0yrlvjcVkkbW4frkNA/docchat-landing-page.png" alt="Alt text"></p>
+<p>Upload an image and test out the application! After you press the <code>Analyze</code> button, it takes around 20-30 seconds for the dietary crew (our multi-agent system) to analyze the uploaded image and provide output according to the selected workflow. <strong>If the application fails, refresh it and try again.</strong></p>
+<p>To stop execution of <code>app.py</code> in addition to closing the application tab, press <code>Ctrl+C</code> in the terminal.</p>
+</div></section>
+<section id="section-12"><h1>Conclusion and next steps</h1><div>
+
+<h2 id="section-12-heading-100"><strong>Conclusion</strong></h2>
+<p>Congratulations on completing the <strong>DocChat</strong> project!</p>
+<p>By building this application, you have successfully explored the power of <strong>multi-agent retrieval-augmented generation (RAG)</strong> using <strong>LangGraph, Docling, watsonX AI, and ChromaDB</strong>. This project integrates multiple components—<strong>document processing, hybrid retrieval, structured AI workflows, and verification agents</strong>—into a <strong>seamless, interactive AI-driven application</strong>.</p>
+<p>With the <strong>Gradio-powered UI</strong>, users can intuitively upload documents, ask complex questions, and receive <strong>fact-checked, AI-generated responses</strong> in real time. This marks the culmination of combining <strong>retrieval techniques, structured AI interactions, and LLM-based response generation</strong> into a production-ready system.</p>
+<h3 id="section-12-heading-101"><strong>What you can do next</strong></h3>
+<p>Now that you've built the core system, here are some next steps to further enhance your project:</p>
+<ul>
+<li><p><strong>Try different embedding models</strong>: Experiment with <strong>OpenAI, Hugging Face, or custom-trained embeddings</strong> to compare retrieval performance</p>
+</li>
+<li><p><strong>Enhance the RAG pipeline</strong>: Improve the <strong>retriever's ranking logic</strong>, adjust <strong>retrieval weights</strong>, or add <strong>post-processing</strong> for better answer formulation</p>
+</li>
+<li><p><strong>Implement Guardrails &amp; AI trust mechanisms</strong>: Use <strong>Llama Guard, AI moderation tools, or manual review processes</strong> to ensure responsible AI usage</p>
+</li>
+<li><p><strong>Optimize the multi-agent workflow</strong>: Tune <strong>verification heuristics, introduce feedback loops, or implement self-improving AI responses</strong></p>
+</li>
+<li><p><strong>Scale &amp; deploy the app</strong>: Deploy <strong>DocChat</strong> on a <strong>cloud service (e.g., Hugging Face Spaces, AWS, or IBM Cloud)</strong> to make it widely accessible</p>
+</li>
+<li><p><strong>Customize the UI</strong>: Modify the <strong>Gradio interface</strong> to improve user experience, add <strong>chat history tracking</strong>, or enable <strong>document annotations</strong>.</p>
+</li>
+</ul>
+<hr>
+<h3 id="section-12-heading-102"><strong>Final thoughts</strong></h3>
+<p>This project demonstrates how <strong>advanced AI retrieval techniques, multi-agent collaboration, and structured workflows</strong> can be combined to build <strong>real-world, AI-driven applications</strong>. Whether you're enhancing <strong>business intelligence, legal document analysis, or research assistance</strong>, this framework provides <strong>a solid foundation</strong> for creating intelligent document retrieval systems.</p>
+<p>Keep experimenting, pushing boundaries, and expanding your AI capabilities—there's so much more to explore!</p>
+<h2 id="section-12-heading-103">Author(s)</h2>
+<p><a href="https://www.haileyq.com/" target="_blank" rel="noopener noreferrer">Hailey Quach</a></p>
+<h3 id="section-12-heading-104">Other Contributor(s)</h3>
+<p><a href="https://author.skills.network/instructors/ricky_shi" target="_blank" rel="noopener noreferrer">Ricky Shi</a> <a href="https://www.linkedin.com/in/wfulmyk" target="_blank" rel="noopener noreferrer">Wojciech \\\\"Victor\\\\" Fulmyk</a></p>
+</div></section><footer>Licensed under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>.</footer></html>
